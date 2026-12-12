@@ -1,8 +1,9 @@
 # Demo GIF for the README.
 #
-# Requirements: brew install vhs, and a throwaway git repo with a few staged,
-# unstaged, and untracked changes open in the terminal. Adjust the keystrokes to
-# your keybinds if you changed the default <leader>r.
+# Requirements: brew install vhs, and a throwaway git repo with staged,
+# unstaged, and untracked changes plus an existing OpenCode session (the tape
+# resumes it with `opencode -c`). The plugin keybind is set to ctrl+g for the
+# recording; adjust the keystrokes if yours differs.
 #
 #   vhs docs/demo.tape
 
@@ -14,46 +15,28 @@ Set Height 700
 Set Padding 20
 Set Theme "Catppuccin Mocha"
 
-Type "opencode"
+Type "opencode -c"
 Enter
-Sleep 4s
+Sleep 10s
 
-# Open the panel (leader is ctrl+x by default).
-Ctrl+X
-Type "r"
+# Open the panel.
+Ctrl+G
+Sleep 3s
+
+# Changes view: select a changed file and open its diff.
+Tab
+Sleep 2s
+Type "j"
+Sleep 800ms
+Enter
+Sleep 3s
+
+# Split diff, then jump to the next hunk.
+Type "v"
+Sleep 2s
+Type "]"
 Sleep 2s
 
-# Explorer: move around and preview a file.
-Type "j"
-Sleep 400ms
-Type "j"
-Sleep 400ms
-Enter
-Sleep 1500ms
-
-# Changes view: open a diff.
-Tab
-Sleep 1s
-Type "j"
-Sleep 400ms
-Enter
-Sleep 1500ms
-
-# Split view, then jump to the next hunk.
-Type "v"
-Sleep 1s
-Type "]"
-Sleep 1s
-
-# Edit the selected file and save it (Esc closes the panel, not the diff,
-# so enter edit mode directly with `e`).
-Type "e"
-Sleep 1s
-Type "// demo edit"
-Sleep 500ms
-Ctrl+S
-Sleep 1500ms
-
-# Back to the prompt.
+# Close the panel.
 Escape
 Sleep 2s
