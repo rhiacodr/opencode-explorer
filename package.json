@@ -1,6 +1,6 @@
 {
   "name": "opencode-explorer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "OpenCode V2 TUI plugin: VS Code-style Explorer and Changes panels with read-only file preview and git revision compare",
   "type": "module",
   "author": "rhiacodr",
