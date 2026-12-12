@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0](https://github.com/rhiacodr/opencode-explorer/compare/v0.1.0...v0.2.0) (2026-12-12)
+
+
+### Features
+
+* **tui:** usability improvements for the Explorer/Changes panel ([#1](https://github.com/rhiacodr/opencode-explorer/issues/1)) ([432bb52](https://github.com/rhiacodr/opencode-explorer/commit/432bb529e086a731fee7e30fdc815918328a3913))
+
 ## [Unreleased]
 
 ### Added
