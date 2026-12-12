@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { Context } from "@opencode/plugin/tui/context"
-import { fetchFileContent, fetchIgnoredRoots, fetchRevDiff, fetchWorkingDiff } from "../src/git/commands"
+import { fetchFileContent, fetchIgnoredRoots, fetchRevDiff, fetchTags, fetchWorkingDiff } from "../src/git/commands"
 import type { GitRunner, ShellResult } from "../src/git/runner"
 import { REV_INDEX, REV_WORKING } from "../src/config"
 
@@ -50,6 +50,20 @@ describe("fetchRevDiff", () => {
     expect(args[1]).toContain("diff --no-index -U3 -- /dev/null 'new.ts'")
   })
 
+  test("reverse adds -R and swaps the no-index fallback", async () => {
+    const { runner, args } = fakeRunner(["", "reversed patch"])
+    const patch = await fetchRevDiff(runner, "/repo", "new.ts", "HEAD", REV_WORKING, true)
+    expect(patch).toBe("reversed patch")
+    expect(args[0]).toBe("diff -R -U3 'HEAD' -- 'new.ts'")
+    expect(args[1]).toBe("diff --no-index -U3 -- 'new.ts' /dev/null")
+  })
+
+  test("reverse also applies to index-vs-rev comparisons", async () => {
+    const { runner, args } = fakeRunner(["patch"])
+    await fetchRevDiff(runner, "/repo", "a.ts", REV_INDEX, "main", true)
+    expect(args[0]).toBe("diff --cached -R -U3 'main' -- 'a.ts'")
+  })
+
   test("rejects invalid revisions before running anything", async () => {
     const { runner, args } = fakeRunner()
     await expect(fetchRevDiff(runner, "/repo", "a.ts", "main;rm -rf /", "HEAD")).rejects.toThrow(
@@ -86,6 +100,21 @@ describe("fetchWorkingDiff", () => {
     const { runner, args } = fakeRunner(["patch"])
     await fetchWorkingDiff(ctx, runner, { directory: "/repo" }, "/repo", "a.ts", "working", "main")
     expect(args[0]).toBe("diff -U3 HEAD -- 'a.ts'")
+  })
+
+  test("unstaged scope diffs the working tree against the index", async () => {
+    const { runner, args } = fakeRunner(["patch"])
+    await fetchWorkingDiff(ctx, runner, { directory: "/repo" }, "/repo", "a.ts", "unstaged", "main")
+    expect(args[0]).toBe("diff -U3 -- 'a.ts'")
+  })
+})
+
+describe("fetchTags", () => {
+  test("lists tags newest first", async () => {
+    const { runner, args } = fakeRunner(["v2.0.0\nv1.0.0\n"])
+    const tags = await fetchTags(runner, "/repo")
+    expect(args[0]).toBe("tag --sort=-creatordate")
+    expect(tags).toEqual(["v2.0.0", "v1.0.0"])
   })
 })
 

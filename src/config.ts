@@ -5,13 +5,15 @@ export const STATE_STORE_KEY = "opencode-explorer-state"
 export const SETTINGS_STORE_KEY = "opencode-explorer-settings"
 
 /**
- * Default keybind. NOTE: `<leader>e` (the VS Code explorer chord) is bound to
- * `prompt.editor` and `<leader>r` to `session.redo` in OpenCode; this plugin's
- * layer takes priority, so `<leader>r` shadows redo while it is active (redo
- * stays reachable from the command palette). Override with the `keybind`
- * plugin option when registering the plugin.
+ * Default keybind. `<leader>e` is `prompt.editor` and `<leader>r` is
+ * `session.redo` in OpenCode, so the plugin avoids the leader namespace
+ * entirely and uses `ctrl+g` (the binding used by the demo recording).
+ * Override with the `keybind` plugin option when registering the plugin.
  */
-export const DEFAULT_KEYBIND = "<leader>r"
+export const DEFAULT_KEYBIND = "ctrl+g"
+
+/** Debounce before a Changes-view selection loads its diff. */
+export const DIFF_LOAD_DEBOUNCE_MS = 200
 
 export const MAX_DIFF_ROWS = 4000
 export const MAX_PREVIEW_LINES = 2000

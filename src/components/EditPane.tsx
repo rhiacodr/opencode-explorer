@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { createEffect, createSignal, onCleanup } from "solid-js"
+import { createEffect, createSignal, onCleanup, Show } from "solid-js"
 import { defaultTextareaKeyBindings, type TextareaRenderable } from "@opentui/core"
 import type { Context } from "@opencode/plugin/tui/context"
 import { syntaxFiletype } from "../lib/parse"
@@ -20,6 +20,7 @@ export function EditPane(props: { ctx: Context; actions: WorkbenchActions; synta
   const actions = props.actions
 
   const [dirty, setDirty] = createSignal(false)
+  const [cursor, setCursor] = createSignal({ line: 1, col: 1 })
   let editor: TextareaRenderable | undefined
 
   const save = async () => {
@@ -202,6 +203,7 @@ export function EditPane(props: { ctx: Context; actions: WorkbenchActions; synta
       "explorer-changes.edit-save",
       "explorer-changes.edit-cancel",
       "explorer-changes.edit-newline",
+      "explorer-changes.edit-reload",
     ],
     commands: [
       {
@@ -232,6 +234,13 @@ export function EditPane(props: { ctx: Context; actions: WorkbenchActions; synta
         bind: "escape",
         run: () => void cancel(),
       },
+      {
+        id: "explorer-changes.edit-reload",
+        title: "Explorer Changes: Reload File From Disk",
+        group: "Explorer Changes",
+        bind: "ctrl+r",
+        run: () => void actions.reloadEdit(),
+      },
     ],
   }))
 
@@ -242,6 +251,9 @@ export function EditPane(props: { ctx: Context; actions: WorkbenchActions; synta
           {dirty() ? "● " : ""}
           {state.editFile}
           {dirty() ? " — unsaved changes" : ""}
+        </text>
+        <text fg={theme.text.muted} wrapMode="none">
+          Ln {cursor().line}:{cursor().col}
         </text>
       </box>
       {/* Explicit actions on their own row: a hint appended to the filename
@@ -266,59 +278,78 @@ export function EditPane(props: { ctx: Context; actions: WorkbenchActions; synta
             [ Cancel · esc ]
           </text>
         </box>
+        <box
+          flexShrink={0}
+          backgroundColor={theme.diff.background.context}
+          onMouseDown={() => void actions.reloadEdit()}
+        >
+          <text fg={theme.text.muted} wrapMode="none">
+            [ Reload · ctrl+r ]
+          </text>
+        </box>
       </box>
-      <textarea
-        initialValue={state.editOriginal}
-        focused={true}
-        onMouseDown={(event) => placeCursor(event)}
-        onMouseUp={(event) => {
-          // Release can hand focus back to the panel/prompt; re-place and
-          // re-focus so the next keypress lands in the editor at the click.
-          placeCursor(event)
-          editor?.focus()
-        }}
-        onMouseDrag={(event) => placeCursor(event)}
-        onMouseDragEnd={() => {
-          mouseAnchorAbs = undefined
-          mouseAnchorLocal = undefined
-        }}
-        width="100%"
-        flexGrow={1}
-        minHeight={0}
-        wrapMode={settings.wrap ? "word" : "none"}
-        textColor={theme.text.base}
-        focusedTextColor={theme.text.base}
-        // Registering the style on the buffer is required for extmark
-        // styleIds to resolve; the colours themselves come from extmarks
-        // (applyHighlights) since the textarea has no filetype/tree-sitter.
-        syntaxStyle={settings.syntax ? (props.syntaxStyle as never) : undefined}
-        keyBindings={[
-          ...defaultTextareaKeyBindings,
-          // Terminals report Enter under different key names; cover both so
-          // Enter always inserts a newline instead of falling through to
-          // whatever command layer sees it next.
-          { name: "enter", action: "newline" },
-          { name: "return", action: "newline" },
-        ]}
-        placeholder={state.editOriginal === "" ? "Empty file — start typing…" : undefined}
-        placeholderColor={theme.text.muted}
-        onContentChange={(value: unknown) => {
-          const text = typeof value === "string" ? value : (editor?.plainText ?? "")
-          setDirty(text !== state.editOriginal)
-          scheduleHighlight()
-        }}
-        ref={(el: TextareaRenderable) => {
-          editor = el
-          queueMicrotask(() => {
-            try {
-              el.focus()
-            } catch {
-              // Focus raced with panel close; the focused prop covers retry.
-            }
-            scheduleHighlight()
-          })
-        }}
-      />
+      {/* Keyed on editVersion so reload-from-disk remounts the buffer with
+          the new initialValue. */}
+      <Show when={state.editVersion} keyed>
+        {(_version: number) => (
+          <textarea
+            initialValue={state.editOriginal}
+            focused={true}
+            onMouseDown={(event) => placeCursor(event)}
+            onMouseUp={(event) => {
+              // Release can hand focus back to the panel/prompt; re-place and
+              // re-focus so the next keypress lands in the editor at the click.
+              placeCursor(event)
+              editor?.focus()
+            }}
+            onMouseDrag={(event) => placeCursor(event)}
+            onMouseDragEnd={() => {
+              mouseAnchorAbs = undefined
+              mouseAnchorLocal = undefined
+            }}
+            width="100%"
+            flexGrow={1}
+            minHeight={0}
+            wrapMode={settings.wrap ? "word" : "none"}
+            textColor={theme.text.base}
+            focusedTextColor={theme.text.base}
+            // Registering the style on the buffer is required for extmark
+            // styleIds to resolve; the colours themselves come from extmarks
+            // (applyHighlights) since the textarea has no filetype/tree-sitter.
+            syntaxStyle={settings.syntax ? (props.syntaxStyle as never) : undefined}
+            keyBindings={[
+              ...defaultTextareaKeyBindings,
+              // Terminals report Enter under different key names; cover both so
+              // Enter always inserts a newline instead of falling through to
+              // whatever command layer sees it next.
+              { name: "enter", action: "newline" },
+              { name: "return", action: "newline" },
+            ]}
+            placeholder={state.editOriginal === "" ? "Empty file — start typing…" : undefined}
+            placeholderColor={theme.text.muted}
+            onContentChange={(value: unknown) => {
+              const text = typeof value === "string" ? value : (editor?.plainText ?? "")
+              setDirty(text !== state.editOriginal)
+              scheduleHighlight()
+            }}
+            onCursorChange={(event: { line: number; visualColumn: number }) => {
+              setCursor({ line: event.line + 1, col: event.visualColumn + 1 })
+            }}
+            ref={(el: TextareaRenderable) => {
+              editor = el
+              queueMicrotask(() => {
+                try {
+                  el.focus()
+                } catch {
+                  // Focus raced with panel close; the focused prop covers retry.
+                }
+                setDirty(false)
+                scheduleHighlight()
+              })
+            }}
+          />
+        )}
+      </Show>
     </box>
   )
 }

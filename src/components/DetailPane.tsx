@@ -1,8 +1,8 @@
 /** @jsxImportSource @opentui/solid */
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js"
 import type { Context } from "@opencode/plugin/tui/context"
-import { MAX_PREVIEW_LINES } from "../config"
-import { hunkRowIndices, splitPairs, syntaxFiletype } from "../lib/parse"
+import { MAX_DIFF_ROWS, MAX_PREVIEW_LINES } from "../config"
+import { findMatchIndices, hunkRowIndices, splitPairs, stepMatch, syntaxFiletype } from "../lib/parse"
 import type { WorkbenchActions } from "../state/actions"
 import type { DiffRow, ScrollHandle, Theme } from "../types"
 import { EditPane } from "./EditPane"
@@ -85,11 +85,104 @@ export function DetailPane(props: DetailPaneProps) {
 
   let scrollEl: ScrollHandle | undefined
   const [hunkCursor, setHunkCursor] = createSignal(-1)
+  const [findQuery, setFindQuery] = createSignal("")
+  const [findMatches, setFindMatches] = createSignal<number[]>([])
+  const [findCursor, setFindCursor] = createSignal(-1)
 
   const previewLines = createMemo(() =>
     state.previewText ? state.previewText.split("\n").slice(0, MAX_PREVIEW_LINES) : [],
   )
   const pairs = createMemo(() => (props.splitActive ? splitPairs(state.diffRows) : []))
+  const hunks = createMemo(() => hunkRowIndices(state.diffRows))
+
+  const detailLines = () => {
+    if (state.mode === "preview") return previewLines()
+    if (props.splitActive) {
+      return pairs().map((pair) => `${pair.left?.text ?? ""} ${pair.right?.text ?? ""}`)
+    }
+    return state.diffRows.map((row) => row.text)
+  }
+
+  const scrollToRow = (row: number) => {
+    setTimeout(() => {
+      try {
+        scrollEl?.scrollTo({ x: 0, y: Math.max(0, row - 3) })
+      } catch {
+        // Scroll target vanished (panel closed mid-flight); ignore.
+      }
+    }, 30)
+  }
+
+  const openFind = async () => {
+    const value = await ctx.ui.dialog.prompt({
+      title: "Find in file",
+      placeholder: "Text to find",
+      value: findQuery(),
+    })
+    if (value === undefined) return
+    setFindQuery(value)
+    const matches = findMatchIndices(detailLines(), value)
+    setFindMatches(matches)
+    if (matches.length === 0) {
+      setFindCursor(-1)
+      ctx.ui.toast.show({
+        title: "Explorer Changes",
+        message: `No matches for "${value}".`,
+        variant: "warning",
+      })
+      return
+    }
+    const top = scrollEl?.scrollTop ?? 0
+    const first = matches.find((index) => index >= top) ?? matches[0]
+    setFindCursor(first)
+    scrollToRow(first)
+  }
+
+  const findNext = (dir: 1 | -1) => {
+    if (findQuery().length === 0 || findMatches().length === 0) {
+      void openFind()
+      return
+    }
+    const next = stepMatch(findMatches(), findCursor(), dir)
+    if (next === undefined) return
+    setFindCursor(next)
+    scrollToRow(next)
+  }
+
+  const findPosition = () => {
+    const at = findMatches().indexOf(findCursor())
+    return at < 0 ? 0 : at + 1
+  }
+
+  props.actions.detailFind = () => void openFind()
+  props.actions.detailFindNext = findNext
+  props.actions.scrollDetail = (delta) => {
+    const el = scrollEl
+    if (!el) return
+    try {
+      if (el.scrollBy) el.scrollBy(delta)
+      else el.scrollTo({ x: 0, y: Math.max(0, el.scrollTop + delta) })
+    } catch {
+      // Panel closed mid-scroll; ignore.
+    }
+  }
+  onCleanup(() => {
+    props.actions.detailFind = undefined
+    props.actions.detailFindNext = undefined
+    props.actions.scrollDetail = undefined
+  })
+
+  // Stale find state across file/mode switches is worse than no find state.
+  createEffect(() => {
+    void state.diffFile
+    void state.selectedPath
+    void state.patch
+    void props.splitActive
+    setFindQuery("")
+    setFindMatches([])
+    setFindCursor(-1)
+  })
+
   const syntaxDiffActive = createMemo(
     () => settings.syntax && props.syntaxStyle !== undefined && state.mode === "diff" && state.patch !== "",
   )
@@ -106,14 +199,14 @@ export function DetailPane(props: DetailPaneProps) {
   createEffect(() => {
     const step = state.hunkStep
     if (step === 0) return
-    const hunks = hunkRowIndices(state.diffRows)
-    if (hunks.length === 0 || !scrollEl) return
+    const list = hunks()
+    if (list.length === 0 || !scrollEl) return
     const next =
       state.hunkDir === 1
-        ? Math.min(hunks.length - 1, hunkCursor() + 1)
+        ? Math.min(list.length - 1, hunkCursor() + 1)
         : Math.max(0, hunkCursor() < 0 ? 0 : hunkCursor() - 1)
     setHunkCursor(next)
-    const target = hunks[next]
+    const target = list[next]
     setTimeout(() => {
       try {
         scrollEl?.scrollTo({ x: 0, y: Math.max(0, target) })
@@ -148,6 +241,16 @@ export function DetailPane(props: DetailPaneProps) {
         <Show when={state.mode === "diff"}>
           <text fg={theme.text.muted} wrapMode="none">
             +{state.diffAdditions} −{state.diffDeletions}
+          </text>
+        </Show>
+        <Show when={state.mode === "diff" && hunks().length > 0}>
+          <text fg={theme.text.muted} wrapMode="none">
+            hunk {hunkCursor() < 0 ? "–" : hunkCursor() + 1}/{hunks().length}
+          </text>
+        </Show>
+        <Show when={findQuery()}>
+          <text fg={theme.text.muted} wrapMode="none">
+            find {findPosition()}/{findMatches().length}
           </text>
         </Show>
         <Show when={!props.compact && state.mode !== "edit" && state.root}>
@@ -186,6 +289,7 @@ export function DetailPane(props: DetailPaneProps) {
               content={state.previewText}
               filetype={syntaxFiletype(state.selectedPath)}
               syntaxStyle={props.syntaxStyle as never}
+              wrapMode={settings.wrap ? "word" : "none"}
             />
           </scrollbox>
         </Show>
@@ -284,7 +388,7 @@ export function DetailPane(props: DetailPaneProps) {
         </Show>
 
         <Show when={state.diffTruncated}>
-          <text fg={theme.text.muted}>… diff truncated ({MAX_PREVIEW_LINES}+ lines)</text>
+          <text fg={theme.text.muted}>… diff truncated ({MAX_DIFF_ROWS} rows)</text>
         </Show>
       </Show>
     </box>

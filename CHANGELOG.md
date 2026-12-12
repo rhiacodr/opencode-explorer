@@ -7,6 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `?` help overlay that documents every panel binding and marker.
+- Page scrolling in the detail pane (`pgup`/`pgdn`, `ctrl+u`/`ctrl+d`) and
+  find-in-file (`ctrl+f`, `n`/`N`).
+- Hunk counter during diff navigation.
+- New-file creation from the Explorer (`ctrl+n`).
+- Reload the editor from disk (`ctrl+r`), plus an on-disk conflict warning
+  before saving over a file that changed externally.
+- Changes-view file preview (`p`), path filter (`/`), collapsible groups
+  (`z` or click a header), rename origins (`old → new`), and an
+  “unstaged vs index” scope.
+- Compare picker search, tags, custom revisions, and reversed comparisons
+  (`git diff -R`).
+- Plugin options for `view`, `showIgnored`, `showHidden`, `changedOnly`,
+  `syntax`, `wrap`, `decorationMode`, and `sidebar`.
+
+### Changed
+
+- Default keybind is now `ctrl+g` instead of `<leader>r`, which shadowed
+  `session.redo`.
+- Git-ignored entries are hidden by default.
+- The sidebar shows `+N more` and can be disabled.
+- The Explorer/Changes list width is responsive instead of a fixed 36 columns.
+
+### Fixed
+
+- Toggling the panel while editing now asks before discarding unsaved edits.
+- The diff truncation message reports the real row cap.
+- Line wrap now applies to the syntax-highlighted preview.
+- Empty repositories say “No files found.” instead of “No files match.”
+- The Changes tab is labeled `Changes (no git)` outside a repository instead
+  of rendering as an empty clickable box.
+- Refresh preserves the nearest selection instead of jumping to the top.
+- Pressing `j`/`k` in the Changes list no longer queues one git diff per row
+  (debounced).
+
 ## [0.1.0] - 2026-12-12
 
 First public release.

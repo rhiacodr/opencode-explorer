@@ -327,7 +327,7 @@ function subtreeMatches(node: TreeNode, needle: string): boolean {
 }
 
 export type ChangeListRow =
-  | { kind: "header"; group: GitGroup; count: number }
+  | { kind: "header"; group: GitGroup; count: number; collapsed: boolean }
   | { kind: "entry"; entry: ChangeEntry; key: string }
 
 const GROUP_ORDER: GitGroup[] = ["staged", "unstaged", "untracked"]
@@ -338,17 +338,64 @@ const GROUP_TITLES: Record<GitGroup, string> = {
 }
 
 /** Flatten grouped change entries for the Changes list (non-empty groups). */
-export function changeListRows(changes: readonly ChangeEntry[]): ChangeListRow[] {
+export function changeListRows(
+  changes: readonly ChangeEntry[],
+  collapsed: Readonly<Record<string, boolean>> = {},
+): ChangeListRow[] {
   const rows: ChangeListRow[] = []
   for (const group of GROUP_ORDER) {
     const entries = changes.filter((e) => e.group === group)
     if (entries.length === 0) continue
-    rows.push({ kind: "header", group, count: entries.length })
+    const isCollapsed = collapsed[group] === true
+    rows.push({ kind: "header", group, count: entries.length, collapsed: isCollapsed })
+    if (isCollapsed) continue
     for (const entry of entries) {
       rows.push({ kind: "entry", entry, key: `${group}:${entry.file}` })
     }
   }
   return rows
+}
+
+/** Filter change entries by a case-insensitive path substring. */
+export function filterChangeEntries(
+  changes: readonly ChangeEntry[],
+  filter: string,
+): ChangeEntry[] {
+  const needle = filter.trim().toLowerCase()
+  if (!needle) return [...changes]
+  return changes.filter(
+    (entry) =>
+      entry.file.toLowerCase().includes(needle) ||
+      (entry.origFile?.toLowerCase().includes(needle) ?? false),
+  )
+}
+
+/** Line indices containing `query` (case-insensitive), for find-in-file. */
+export function findMatchIndices(lines: readonly string[], query: string): number[] {
+  const needle = query.trim().toLowerCase()
+  if (!needle) return []
+  const matches: number[] = []
+  lines.forEach((line, index) => {
+    if (line.toLowerCase().includes(needle)) matches.push(index)
+  })
+  return matches
+}
+
+/** Next match index in a direction, wrapping at both ends. */
+export function stepMatch(
+  matches: readonly number[],
+  current: number,
+  dir: 1 | -1,
+): number | undefined {
+  if (matches.length === 0) return undefined
+  if (current < 0) return dir === 1 ? matches[0] : matches[matches.length - 1]
+  const at = matches.indexOf(current)
+  if (at < 0) {
+    const after = matches.find((value) => value > current)
+    if (dir === 1) return after ?? matches[0]
+    return matches.filter((value) => value < current).pop() ?? matches[matches.length - 1]
+  }
+  return matches[(at + dir + matches.length) % matches.length]
 }
 
 export function groupTitle(group: GitGroup): string {

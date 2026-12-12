@@ -16,10 +16,14 @@ export default Plugin.define({
     // Single reactive claim: SidebarView reads the shared memory store, so
     // the host repaints it as state changes (the shipped V2 sidebar-plugin
     // pattern). Re-registering the claim on every change duplicated it.
-    const stopSidebar = ctx.ui.slot({
-      append: "sidebar.content",
-      render: () => <SidebarView ctx={ctx} actions={actions} bindLabel={bindLabel} />,
-    })
+    // `sidebar: false` in the plugin options leaves the host sidebar alone.
+    const stopSidebar: () => void =
+      ctx.options.sidebar === false
+        ? () => {}
+        : ctx.ui.slot({
+            append: "sidebar.content",
+            render: () => <SidebarView ctx={ctx} actions={actions} bindLabel={bindLabel} />,
+          })
 
     const stopPanel = ctx.ui.slot({
       append: "session.panel",
@@ -42,9 +46,16 @@ export default Plugin.define({
       ],
     }))
 
-    // Seed the persisted view on first load.
+    // Apply plugin options, then seed the persisted view on first load.
+    // The option is checked directly too: it must win over the store even if
+    // the store's persistence write has not settled yet.
     untrack(() => {
-      if (actions.settings.view === "changes" && actions.state.view === "explorer") {
+      actions.applyOptions(ctx.options)
+      const optionView =
+        ctx.options.view === "changes" || ctx.options.view === "explorer"
+          ? ctx.options.view
+          : undefined
+      if ((optionView ?? actions.settings.view) === "changes" && actions.state.view === "explorer") {
         actions.setView("changes")
       }
     })
