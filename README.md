@@ -245,7 +245,7 @@ toggles the panel. Mouse clicks on sidebar rows open the panel at that file.
 
 ```sh
 bun install
-bun run check   # typecheck + unit tests
+bun run check   # typecheck + unit tests with coverage threshold
 bun run build   # compiles src/tui.tsx -> dist/tui.js (Solid transform)
 bun pm pack     # smoke-test the packed tarball, not just the working tree
 ```

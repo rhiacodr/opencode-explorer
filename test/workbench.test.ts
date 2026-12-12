@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { REV_INDEX, REV_WORKING } from "../src/config"
 import {
   classifyDiskState,
+  escapeTarget,
   normalizeCompare,
   scopeLabel,
   stepIndex,
@@ -66,6 +67,15 @@ describe("normalizeCompare", () => {
       to: "main",
       reverse: false,
     })
+  })
+})
+
+describe("escapeTarget", () => {
+  test("peels filter → find → focus → close", () => {
+    expect(escapeTarget({ filtering: true, findActive: true, detailFocus: true })).toBe("filter")
+    expect(escapeTarget({ filtering: false, findActive: true, detailFocus: true })).toBe("find")
+    expect(escapeTarget({ filtering: false, findActive: false, detailFocus: true })).toBe("unfocus")
+    expect(escapeTarget({ filtering: false, findActive: false, detailFocus: false })).toBe("close")
   })
 })
 

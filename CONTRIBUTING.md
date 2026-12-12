@@ -12,7 +12,7 @@ pull requests are all welcome.
 
 ```sh
 bun install
-bun run check   # typecheck + unit tests
+bun run check   # typecheck + unit tests with coverage threshold
 bun run build   # compiles src/tui.tsx -> dist/tui.js (Solid transform)
 ```
 
@@ -56,9 +56,13 @@ the TUI after changing local plugin code.
 | `fsTree.test.ts` | Real directory listing against a temp dir (`.git` skip, symlinks, traversal rejection) |
 | `tokenize.test.ts` | Editor syntax tokenizer edge cases |
 
-The TUI itself (Solid components, keymap layers, rendering) is smoke-tested
-manually in a real terminal. Keep new decision logic in pure helpers under
-`src/lib/` so it can be unit tested instead of living only inside a component.
+The TUI itself (Solid components, rendering) is smoke-tested manually in a real
+terminal; keymap decisions are kept in pure helpers (`escapeTarget`,
+`stepIndex`, …) so the state machine is unit tested. Keep new decision logic in
+`src/lib/` instead of burying it inside a component.
+
+`bun run check` runs tests with `--coverage`; `bunfig.toml` enforces an 85%
+line/function threshold, so CI and the publish workflow fail if coverage drops.
 
 ## Guidelines
 

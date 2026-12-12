@@ -4,7 +4,7 @@ import { generateSyntax } from "@opencode/theme/tui"
 import type { Context, PanelInput } from "@opencode/plugin/tui/context"
 import { PANEL_NAME } from "../config"
 import { totalsByFile } from "../lib/parse"
-import { scopeLabel } from "../lib/workbench"
+import { escapeTarget, scopeLabel } from "../lib/workbench"
 import type { WorkbenchActions } from "../state/actions"
 import { ChangesList, ExplorerList } from "./Lists"
 import { DetailPane } from "./DetailPane"
@@ -106,8 +106,7 @@ export function WorkbenchPanel(props: { ctx: Context; input: PanelInput; actions
       priority: 20,
       enabled: () => inPanel && state.mode !== "edit",
       bindings: [
-        "explorer-changes.close",
-        "explorer-changes.clear-filter",
+        "explorer-changes.escape",
         "explorer-changes.switch-view",
         "explorer-changes.next",
         "explorer-changes.prev",
@@ -140,7 +139,6 @@ export function WorkbenchPanel(props: { ctx: Context; input: PanelInput; actions
         "explorer-changes.new-file",
         "explorer-changes.help",
         "explorer-changes.focus-detail",
-        "explorer-changes.clear-find",
         "explorer-changes.close-q",
         "explorer-changes.open-in-changes",
         "explorer-changes.reveal-in-explorer",
@@ -149,39 +147,27 @@ export function WorkbenchPanel(props: { ctx: Context; input: PanelInput; actions
       ],
       commands: [
         {
-          id: "explorer-changes.close",
-          title: "Explorer Changes: Close Panel",
+          id: "explorer-changes.escape",
+          title: "Explorer Changes: Back / Close",
           group: "Explorer Changes",
           bind: "escape",
-          enabled: !filtering && state.findQuery.length === 0 && !detailFocus(),
-          run: () => actions.closePanel(),
-        },
-        {
-          id: "explorer-changes.clear-filter",
-          title: "Explorer Changes: Clear Filter",
-          group: "Explorer Changes",
-          bind: "escape",
-          enabled: filtering,
           run: () => {
-            actions.setFilter("")
-            actions.setChangeFilter("")
+            const target = escapeTarget({
+              filtering,
+              findActive: state.findQuery.length > 0,
+              detailFocus: detailFocus(),
+            })
+            if (target === "filter") {
+              actions.setFilter("")
+              actions.setChangeFilter("")
+            } else if (target === "find") {
+              actions.setFindQuery("")
+            } else if (target === "unfocus") {
+              setDetailFocus(false)
+            } else {
+              actions.closePanel()
+            }
           },
-        },
-        {
-          id: "explorer-changes.clear-find",
-          title: "Explorer Changes: Clear Find",
-          group: "Explorer Changes",
-          bind: "escape",
-          enabled: !filtering && state.findQuery.length > 0,
-          run: () => actions.setFindQuery(""),
-        },
-        {
-          id: "explorer-changes.unfocus",
-          title: "Explorer Changes: Focus List",
-          group: "Explorer Changes",
-          bind: "escape",
-          enabled: !filtering && state.findQuery.length === 0 && detailFocus(),
-          run: () => setDetailFocus(false),
         },
         {
           id: "explorer-changes.switch-view",

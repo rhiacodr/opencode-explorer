@@ -43,6 +43,24 @@ export function stepIndex(length: number, index: number, dir: 1 | -1): number {
   return Math.min(length - 1, Math.max(0, index + dir))
 }
 
+/** What the next `Esc` should peel back in the panel. */
+export type EscapeTarget = "filter" | "find" | "unfocus" | "close"
+
+/**
+ * Esc is layered: clear a list filter first, then find, then return key focus
+ * to the list, and only then close the panel.
+ */
+export function escapeTarget(input: {
+  filtering: boolean
+  findActive: boolean
+  detailFocus: boolean
+}): EscapeTarget {
+  if (input.filtering) return "filter"
+  if (input.findActive) return "find"
+  if (input.detailFocus) return "unfocus"
+  return "close"
+}
+
 /** How the on-disk file relates to the buffer the editor opened. */
 export type DiskState = "clean" | "missing" | "changed"
 
