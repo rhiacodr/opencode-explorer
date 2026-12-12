@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security report
+    url: https://github.com/rhiacodr/opencode-explorer/security/advisories/new
+    about: Report a vulnerability privately instead of opening an issue.
+  - name: OpenCode documentation
+    url: https://opencode.ai/docs
+    about: Questions about OpenCode itself, plugins, or the TUI API.

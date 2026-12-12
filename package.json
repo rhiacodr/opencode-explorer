@@ -1,0 +1,63 @@
+{
+  "name": "opencode-explorer",
+  "version": "0.1.0",
+  "description": "OpenCode V2 TUI plugin: VS Code-style Explorer and Changes panels with read-only file preview and git revision compare",
+  "type": "module",
+  "author": "rhiacodr",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rhiacodr/opencode-explorer.git"
+  },
+  "homepage": "https://github.com/rhiacodr/opencode-explorer#readme",
+  "bugs": {
+    "url": "https://github.com/rhiacodr/opencode-explorer/issues"
+  },
+  "exports": {
+    "./tui": "./dist/tui.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "bun run scripts/build.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "check": "bun run typecheck && bun test",
+    "prepack": "bun run build",
+    "prepublishOnly": "bun run check"
+  },
+  "dependencies": {
+    "@opencode/plugin": "2.4.3",
+    "@opencode/theme": "2.4.3"
+  },
+  "peerDependencies": {
+    "@opentui/core": ">=0.5.14",
+    "@opentui/solid": ">=0.5.14",
+    "solid-js": ">=1.9.0"
+  },
+  "devDependencies": {
+    "@opentui/core": "0.5.14",
+    "@opentui/solid": "0.5.14",
+    "@types/bun": "^1.2.0",
+    "solid-js": "1.9.12",
+    "typescript": "^5.6.0"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "tui",
+    "explorer",
+    "git",
+    "diff",
+    "sidebar"
+  ],
+  "license": "MIT",
+  "engines": {
+    "opencode": ">=2.4.0 <3"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

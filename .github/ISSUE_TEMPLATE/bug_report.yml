@@ -1,0 +1,67 @@
+name: Bug report
+description: Something is broken or renders wrong in the panel
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report! For security issues, use the private link in
+        [SECURITY.md](https://github.com/rhiacodr/opencode-explorer/blob/main/SECURITY.md)
+        instead.
+  - type: input
+    id: opencode-version
+    attributes:
+      label: OpenCode version
+      placeholder: e.g. 2.4.3
+    validations:
+      required: true
+  - type: input
+    id: plugin-version
+    attributes:
+      label: opencode-explorer version
+      placeholder: e.g. 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS
+      placeholder: e.g. macOS 15.3, Ubuntu 24.04
+    validations:
+      required: true
+  - type: input
+    id: terminal
+    attributes:
+      label: Terminal emulator
+      placeholder: e.g. Ghostty, iTerm2, WezTerm, kitty
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a git repo with staged and unstaged changes
+        2. Press <leader>r
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots, logs, or anything else
+      description: A screen recording or a slice of the panel output helps a lot. Remove anything sensitive first.
+    validations:
+      required: false
