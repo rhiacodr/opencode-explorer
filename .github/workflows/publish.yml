@@ -3,9 +3,11 @@ name: Publish
 # Publishes to npm when a GitHub release is published (or manually from the
 # Actions tab). CI also runs here so a release can never ship a failing build.
 #
-# One-time setup (npm trusted publishing, no long-lived token):
+# One-time setup (trusted publishing preferred; NPM_TOKEN is the fallback):
 #   1. On npmjs.com: package -> Settings -> Trusted Publisher -> GitHub Actions
 #      with repository `rhiacodr/opencode-explorer` and workflow `publish.yml`.
+#      If that is not configured, an `NPM_TOKEN` repository secret with publish
+#      rights is passed to npm as NODE_AUTH_TOKEN instead.
 #   2. Make sure the release tag matches package.json:
 #      `git tag v0.1.0 && git push origin v0.1.0`, then publish the GitHub release.
 #
@@ -56,4 +58,12 @@ jobs:
 
       # prepublishOnly re-runs the check inside npm publish, so the tarball can
       # never be built from a failing tree.
+      #
+      # setup-node writes an .npmrc that authenticates with NODE_AUTH_TOKEN.
+      # Without it npm is anonymous and the registry rejects the PUT with a
+      # 404, even though the OIDC provenance statement still gets signed.
+      # Prefer trusted publishing (no token); the NPM_TOKEN secret is the
+      # fallback when the npm trusted publisher is not configured.
       - run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
