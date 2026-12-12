@@ -4,6 +4,7 @@ import { generateSyntax } from "@opencode/theme/tui"
 import type { Context, PanelInput } from "@opencode/plugin/tui/context"
 import { PANEL_NAME } from "../config"
 import { totalsByFile } from "../lib/parse"
+import { scopeLabel } from "../lib/workbench"
 import type { WorkbenchActions } from "../state/actions"
 import { ChangesList, ExplorerList } from "./Lists"
 import { DetailPane } from "./DetailPane"
@@ -564,15 +565,7 @@ export function WorkbenchPanel(props: { ctx: Context; input: PanelInput; actions
             <box flexDirection="row" gap={1} height={1} flexShrink={0}>
               <box flexShrink={0} onMouseDown={() => void actions.pickScope()}>
                 <text fg={theme.text.muted} wrapMode="none">
-                  Diff:{" "}
-                  {state.scope === "working"
-                    ? "Working vs HEAD"
-                    : state.scope === "unstaged"
-                      ? "Unstaged vs index"
-                      : state.scope === "staged"
-                        ? "Staged vs HEAD"
-                        : `Branch vs ${state.base}`}{" "}
-                  [d]
+                  Diff: {scopeLabel(state.scope, state.base)} [d]
                 </text>
               </box>
               <box flexShrink={0} onMouseDown={() => void actions.pickBase()}>

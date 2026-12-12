@@ -90,6 +90,20 @@ describe("parsePorcelainZ", () => {
       { file: "deleted.ts", origFile: undefined, status: "deleted", group: "unstaged", additions: 0, deletions: 0 },
     ])
   })
+
+  test("copy records keep the origin path", () => {
+    const entries = parsePorcelainZ(["C  copied.ts", "orig.ts", ""].join("\0"))
+    expect(entries).toEqual([
+      {
+        file: "copied.ts",
+        origFile: "orig.ts",
+        status: "renamed",
+        group: "staged",
+        additions: 0,
+        deletions: 0,
+      },
+    ])
+  })
 })
 
 describe("parseNumstatZ", () => {
@@ -145,6 +159,11 @@ describe("parseDiffPatch", () => {
     expect(diffStats([])).toEqual({ additions: 0, deletions: 0 })
   })
 
+  test("diffStats spans multiple hunks", () => {
+    const multi = ["@@ -1 +1 @@", "-a", "+b", "@@ -10,2 +10,3 @@", "-c", "+d", "+e"].join("\n")
+    expect(diffStats(parseDiffPatch(multi))).toEqual({ additions: 3, deletions: 2 })
+  })
+
   test("splitPairs zips deletions with following additions", () => {
     const pairs = splitPairs(parseDiffPatch(patch))
     expect(pairs).toHaveLength(5)
@@ -195,6 +214,10 @@ describe("buildTree + flattenTree", () => {
     const rows = flattenTree(tree, {}, "panel")
     expect(rows.map((r) => r.path)).toEqual(["src", "src/components", "src/components/Panel.tsx"])
   })
+
+  test("a filter with no matches yields no rows", () => {
+    expect(flattenTree(tree, {}, "no-such-file")).toEqual([])
+  })
 })
 
 describe("changeListRows", () => {
@@ -207,6 +230,17 @@ describe("changeListRows", () => {
     expect(rows.map((r) => r.kind)).toEqual(["header", "entry", "header", "entry", "header", "entry"])
     const keys = rows.filter((r) => r.kind === "entry").map((r) => (r.kind === "entry" ? r.key : ""))
     expect(keys).toEqual(["staged:a.ts", "unstaged:b.ts", "untracked:c.ts"])
+  })
+
+  test("a file with staged and unstaged facets appears in both groups", () => {
+    const rows = changeListRows([
+      { file: "a.ts", status: "modified", group: "staged", additions: 1, deletions: 0 },
+      { file: "a.ts", status: "modified", group: "unstaged", additions: 2, deletions: 1 },
+    ])
+    const keys = rows
+      .filter((row) => row.kind === "entry")
+      .map((row) => (row.kind === "entry" ? row.key : ""))
+    expect(keys).toEqual(["staged:a.ts", "unstaged:a.ts"])
   })
 
   test("collapsed groups keep their header but hide entries", () => {

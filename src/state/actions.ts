@@ -26,6 +26,8 @@ import {
 } from "../git/commands"
 import { createGitRunner } from "../git/runner"
 import { listDir } from "../lib/fsTree"
+import { settingsFromOptions } from "../lib/options"
+import { classifyDiskState, normalizeCompare, scopeLabel, stepIndex } from "../lib/workbench"
 import {
   buildTree,
   changeListRows,
@@ -247,14 +249,7 @@ export function createActions(ctx: Context): WorkbenchActions {
     const file = entry.file
     const scope = state.scope
     const base = state.base
-    const label =
-      scope === "staged"
-        ? "Staged vs HEAD"
-        : scope === "unstaged"
-          ? "Unstaged vs index"
-          : scope === "branch"
-            ? `Branch vs ${base || "base"}`
-            : "Working tree vs HEAD"
+    const label = scopeLabel(scope, base)
     setState((draft) => {
       draft.mode = "diff"
       draft.diffLabel = label
@@ -568,39 +563,10 @@ export function createActions(ctx: Context): WorkbenchActions {
     settings,
     refresh,
     applyOptions(options) {
-      const view =
-        options.view === "changes" || options.view === "explorer" ? options.view : undefined
-      const boolOption = (value: unknown) => (typeof value === "boolean" ? value : undefined)
-      const showIgnored = boolOption(options.showIgnored)
-      const showHidden = boolOption(options.showHidden)
-      const changedOnly = boolOption(options.changedOnly)
-      const syntax = boolOption(options.syntax)
-      const wrap = boolOption(options.wrap)
-      const decorationMode =
-        options.decorationMode === "default" ||
-        options.decorationMode === "full" ||
-        options.decorationMode === "off"
-          ? options.decorationMode
-          : undefined
-      if (
-        view === undefined &&
-        showIgnored === undefined &&
-        showHidden === undefined &&
-        changedOnly === undefined &&
-        syntax === undefined &&
-        wrap === undefined &&
-        decorationMode === undefined
-      ) {
-        return
-      }
+      const patch = settingsFromOptions(options)
+      if (Object.keys(patch).length === 0) return
       void setSettings((draft) => {
-        if (view !== undefined) draft.view = view
-        if (showIgnored !== undefined) draft.showIgnored = showIgnored
-        if (showHidden !== undefined) draft.showHidden = showHidden
-        if (changedOnly !== undefined) draft.changedOnly = changedOnly
-        if (syntax !== undefined) draft.syntax = syntax
-        if (wrap !== undefined) draft.wrap = wrap
-        if (decorationMode !== undefined) draft.decorationMode = decorationMode
+        Object.assign(draft, patch)
       }).catch(() => {})
     },
     openPanel(view, file) {
@@ -970,14 +936,12 @@ export function createActions(ctx: Context): WorkbenchActions {
     },
     navExplorer(dir) {
       const rows = explorerRows().filter((row) => row.kind !== "empty")
-      if (rows.length === 0) return
-      const index = rows.findIndex((row) => row.path === state.selectedPath)
-      const next =
-        index < 0
-          ? dir === 1
-            ? 0
-            : rows.length - 1
-          : Math.min(rows.length - 1, Math.max(0, index + dir))
+      const next = stepIndex(
+        rows.length,
+        rows.findIndex((row) => row.path === state.selectedPath),
+        dir,
+      )
+      if (next < 0) return
       setState((draft) => {
         draft.selectedPath = rows[next].path
       })
@@ -986,16 +950,12 @@ export function createActions(ctx: Context): WorkbenchActions {
       const rows = changeListRows(state.changes, state.collapsedGroups).filter(
         (row) => row.kind === "entry",
       )
-      if (rows.length === 0) return
-      const index = rows.findIndex(
-        (row) => row.kind === "entry" && row.key === state.selectedChangeKey,
+      const next = stepIndex(
+        rows.length,
+        rows.findIndex((row) => row.kind === "entry" && row.key === state.selectedChangeKey),
+        dir,
       )
-      const next =
-        index < 0
-          ? dir === 1
-            ? 0
-            : rows.length - 1
-          : Math.min(rows.length - 1, Math.max(0, index + dir))
+      if (next < 0) return
       const row = rows[next]
       if (row.kind !== "entry") return
       // Selection is instant; the diff (a git round-trip) is debounced so
@@ -1107,19 +1067,7 @@ export function createActions(ctx: Context): WorkbenchActions {
         return
       }
 
-      // The rev-diff builder expresses rev→working and rev→index directly.
-      // Normalize the other direction and reverse the patch (`git diff -R`)
-      // so the arrows always match what the user picked.
-      let actualFrom = from
-      let actualTo = to
-      let reverse = false
-      if (from === REV_WORKING && to !== REV_WORKING) {
-        actualFrom = to
-        actualTo = REV_WORKING
-        reverse = true
-      } else if (from === REV_INDEX && to !== REV_WORKING && to !== REV_INDEX) {
-        reverse = true
-      }
+      const normalized = normalizeCompare(from, to)
 
       const seq = ++diffSeq
       setState((draft) => {
@@ -1135,7 +1083,7 @@ export function createActions(ctx: Context): WorkbenchActions {
       })
       try {
         const patch = await runner.enqueue(() =>
-          fetchRevDiff(runner, root, file, actualFrom, actualTo, reverse),
+          fetchRevDiff(runner, root, file, normalized.from, normalized.to, normalized.reverse),
         )
         if (disposed || seq !== diffSeq) return
         applyPatch(file, patch, `${revLabel(from)} ⇄ ${revLabel(to)}`)
@@ -1251,14 +1199,15 @@ export function createActions(ctx: Context): WorkbenchActions {
         } catch (error) {
           if ((error as { code?: string }).code !== "ENOENT") throw error
         }
-        if (onDisk === undefined) {
+        const diskState = classifyDiskState(onDisk, state.editOriginal)
+        if (diskState === "missing") {
           const recreate = await ctx.ui.dialog.confirm({
             title: "File deleted",
             message: `${file} no longer exists on disk. Recreate it with your edits?`,
             label: { confirm: "Recreate", cancel: "Cancel" },
           })
           if (!recreate) return
-        } else if (onDisk !== state.editOriginal) {
+        } else if (diskState === "changed") {
           const overwrite = await ctx.ui.dialog.confirm({
             title: "File changed on disk",
             message: `${file} changed since you opened it (an agent or another tool may have edited it). Overwrite the on-disk version with your edits?`,

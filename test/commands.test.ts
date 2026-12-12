@@ -1,8 +1,15 @@
 import { describe, expect, test } from "bun:test"
 import type { Context } from "@opencode/plugin/tui/context"
-import { fetchFileContent, fetchIgnoredRoots, fetchRevDiff, fetchTags, fetchWorkingDiff } from "../src/git/commands"
+import {
+  fetchBranches,
+  fetchFileContent,
+  fetchIgnoredRoots,
+  fetchRevDiff,
+  fetchTags,
+  fetchWorkingDiff,
+} from "../src/git/commands"
 import type { GitRunner, ShellResult } from "../src/git/runner"
-import { REV_INDEX, REV_WORKING } from "../src/config"
+import { MAX_PREVIEW_CHARS, REV_INDEX, REV_WORKING } from "../src/config"
 
 function fakeRunner(outputs: string[] = []): { runner: GitRunner; args: string[]; commands: string[] } {
   const args: string[] = []
@@ -80,6 +87,15 @@ describe("fetchRevDiff", () => {
   })
 })
 
+describe("fetchBranches", () => {
+  test("fallback lists local and remote refs, skipping origin/HEAD", async () => {
+    const { runner, args } = fakeRunner(["main\norigin/main\norigin/HEAD\n"])
+    const branches = await fetchBranches(ctx, runner, { directory: "/repo" }, "/repo")
+    expect(args[0]).toBe("branch -a --format=%(refname:short)")
+    expect(branches).toEqual(["main", "origin/main"])
+  })
+})
+
 describe("fetchIgnoredRoots", () => {
   test("runs ignored=matching status and parses roots", async () => {
     const { runner, args } = fakeRunner(["!! node_modules/\0!! .env\0 M a.ts\0"])
@@ -131,5 +147,13 @@ describe("fetchFileContent", () => {
     const { runner, commands } = fakeRunner(["body"])
     await fetchFileContent(runner, "/repo", "src/a.ts", "HEAD~1")
     expect(commands[0]).toBe("git -C '/repo' show 'HEAD~1:src/a.ts'")
+  })
+
+  test("content over the preview cap is truncated", async () => {
+    const long = "x".repeat(MAX_PREVIEW_CHARS + 5)
+    const { runner } = fakeRunner([long])
+    const content = await fetchFileContent(runner, "/repo", "big.txt")
+    expect(content.truncated).toBe(true)
+    expect(content.text.length).toBe(MAX_PREVIEW_CHARS)
   })
 })
