@@ -12,6 +12,10 @@ Editing is explicit and user-driven (`e` in the panel, `ctrl+s` to save): the ag
 
 > Community plugin, not affiliated with the OpenCode project.
 
+## Demo
+
+![opencode-explorer demo](docs/demo.gif)
+
 ## Features
 
 - **Explorer view** — lazy filesystem tree of *all* files and folders (dirs

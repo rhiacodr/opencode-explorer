@@ -16,45 +16,44 @@ Set Theme "Catppuccin Mocha"
 
 Type "opencode"
 Enter
-Sleep 3s
+Sleep 4s
 
 # Open the panel (leader is ctrl+x by default).
 Ctrl+X
 Type "r"
-Sleep 1s
+Sleep 2s
 
-# Browse the Explorer.
+# Explorer: move around and preview a file.
 Type "j"
 Sleep 400ms
 Type "j"
 Sleep 400ms
 Enter
-Sleep 1s
+Sleep 1500ms
 
-# Switch to Changes and open a diff.
+# Changes view: open a diff.
 Tab
-Sleep 800ms
+Sleep 1s
 Type "j"
 Sleep 400ms
 Enter
+Sleep 1500ms
+
+# Split view, then jump to the next hunk.
+Type "v"
+Sleep 1s
+Type "]"
 Sleep 1s
 
-# Split view, then jump between hunks.
-Type "v"
-Sleep 800ms
-Type "]"
-Sleep 600ms
-
-# Edit a file and save it.
-Esc
-Sleep 500ms
+# Edit the selected file and save it (Esc closes the panel, not the diff,
+# so enter edit mode directly with `e`).
 Type "e"
-Sleep 800ms
-Type "// small demo edit"
+Sleep 1s
+Type "// demo edit"
 Sleep 500ms
 Ctrl+S
-Sleep 1s
+Sleep 1500ms
 
-# Close back to the prompt.
-Esc
+# Back to the prompt.
+Escape
 Sleep 2s
