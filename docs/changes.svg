@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="560" viewBox="0 0 1100 560">
+  <rect width="1100" height="560" rx="10" fill="#1e1e2e" stroke="#45475a"/>
+  <rect width="1100" height="34" rx="10" fill="#181825"/>
+  <rect y="24" width="1100" height="10" fill="#181825"/>
+  <circle cx="20" cy="17" r="5" fill="#f38ba8"/>
+  <circle cx="38" cy="17" r="5" fill="#f9e2af"/>
+  <circle cx="56" cy="17" r="5" fill="#a6e3a1"/>
+  <text x="550" y="22" text-anchor="middle" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="12" fill="#6c7086">opencode-explorer · Changes</text>
+  <text x="26" y="68" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#6c7086"> Explorer </tspan><tspan fill="#cdd6f4"> Changes (6) </tspan></text>
+  <text x="840" y="68" text-anchor="end" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#6c7086">⎇ feat/usability-improvements</tspan></text>
+  <text x="1074" y="68" text-anchor="end" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#6c7086">[?]</tspan></text>
+  <text x="26" y="89" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#6c7086">Diff: Working vs HEAD [d]</tspan><tspan fill="#6c7086">   [base b]</tspan></text>
+  <text x="26" y="110" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#313244">────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────</tspan></text>
+  <text x="26" y="131" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#6c7086">▾ Staged changes (2)</tspan></text>
+  <text x="26" y="152" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#6c7086">    M src/state/actions.ts</tspan><tspan fill="#a6e3a1">  +48 </tspan><tspan fill="#f38ba8">−12</tspan></text>
+  <text x="26" y="173" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#6c7086">    A src/components/HelpDialog.tsx</tspan><tspan fill="#a6e3a1">  +96 </tspan><tspan fill="#f38ba8">−0</tspan></text>
+  <text x="26" y="194" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#6c7086">▾ Changes (3)</tspan></text>
+  <text x="26" y="215" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#6c7086">    M src/components/WorkbenchPanel.tsx</tspan><tspan fill="#a6e3a1">  +112 </tspan><tspan fill="#f38ba8">−34</tspan></text>
+  <rect x="16" y="221" width="1068" height="21" fill="#313244"/>
+  <text x="26" y="236" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#cdd6f4">    M src/lib/parse.ts</tspan><tspan fill="#a6e3a1">  +53 </tspan><tspan fill="#f38ba8">−2</tspan></text>
+  <text x="26" y="257" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#6c7086">    M README.md</tspan><tspan fill="#a6e3a1">  +24 </tspan><tspan fill="#f38ba8">−18</tspan></text>
+  <text x="26" y="278" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#6c7086">▾ Untracked (1)</tspan></text>
+  <text x="26" y="299" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#6c7086">    A docs/explorer.svg</tspan><tspan fill="#a6e3a1">  +0 </tspan><tspan fill="#f38ba8">−0</tspan></text>
+  <text x="430" y="131" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#cdd6f4">src/lib/parse.ts</tspan><tspan fill="#6c7086">   +53 −2  hunk 1/3</tspan></text>
+  <rect x="16" y="137" width="1068" height="21" fill="#2a2a3c"/>
+  <text x="430" y="152" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#6c7086">      @@ -329,7 +329,7 @@ export type ChangeListRow =</tspan></text>
+  <rect x="16" y="158" width="1068" height="21" fill="#3a1f28"/>
+  <text x="430" y="173" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#6c7086"> 330      </tspan><tspan fill="#f38ba8">- | { kind: "header"; group: GitGroup; count: number }</tspan></text>
+  <rect x="16" y="179" width="1068" height="21" fill="#20352a"/>
+  <text x="430" y="194" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#6c7086">      330 </tspan><tspan fill="#a6e3a1">+ | { kind: "header"; group: GitGroup; count: number; collapsed: boolean }</tspan></text>
+  <text x="430" y="215" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#6c7086"> 331  331 </tspan><tspan fill="#cdd6f4">  | { kind: "entry"; entry: ChangeEntry; key: string }</tspan></text>
+  <text x="430" y="236" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#6c7086"></tspan></text>
+  <rect x="16" y="242" width="1068" height="21" fill="#2a2a3c"/>
+  <text x="430" y="257" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#6c7086">      @@ -341,6 +341,9 @@ export function changeListRows(</tspan></text>
+  <text x="430" y="278" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#6c7086"> 342  342 </tspan><tspan fill="#cdd6f4">  const rows: ChangeListRow[] = []</tspan></text>
+  <text x="430" y="299" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#6c7086"> 343  343 </tspan><tspan fill="#cdd6f4">  for (const group of GROUP_ORDER) {</tspan></text>
+  <text x="430" y="320" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#6c7086"> 344  344 </tspan><tspan fill="#cdd6f4">    const entries = changes.filter((e) =&gt; e.group === group)</tspan></text>
+  <text x="430" y="341" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#6c7086"> 345  345 </tspan><tspan fill="#cdd6f4">    if (entries.length === 0) continue</tspan></text>
+  <rect x="16" y="347" width="1068" height="21" fill="#20352a"/>
+  <text x="430" y="362" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#6c7086">      346 </tspan><tspan fill="#a6e3a1">+   const isCollapsed = collapsed[group] === true</tspan></text>
+  <rect x="16" y="368" width="1068" height="21" fill="#20352a"/>
+  <text x="430" y="383" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#6c7086">      347 </tspan><tspan fill="#a6e3a1">+   rows.push({ kind: "header", group, count: n, collapsed })</tspan></text>
+  <rect x="16" y="389" width="1068" height="21" fill="#20352a"/>
+  <text x="430" y="404" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#6c7086">      348 </tspan><tspan fill="#a6e3a1">+   if (isCollapsed) continue</tspan></text>
+  <text x="26" y="470" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#cdd6f4">[edit e] </tspan><tspan fill="#cdd6f4">[compare c] </tspan><tspan fill="#cdd6f4">[scope d] </tspan><tspan fill="#cdd6f4">[base b] </tspan><tspan fill="#cdd6f4">[preview p]</tspan></text>
+  <text x="26" y="491" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#6c7086">[filter /] </tspan><tspan fill="#6c7086">[refresh r] </tspan><tspan fill="#6c7086">[full f] </tspan><tspan fill="#6c7086">[help ?] </tspan><tspan fill="#6c7086">[close esc]</tspan></text>
+  <text x="26" y="512" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" fill="#cdd6f4" xml:space="preserve"><tspan fill="#6c7086">j/k file · Enter diff · p preview · / filter · ? help</tspan></text>
+</svg>

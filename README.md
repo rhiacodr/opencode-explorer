@@ -12,6 +12,14 @@ Editing is explicit and user-driven (`e` in the panel, `ctrl+s` to save): the ag
 
 > Community plugin, not affiliated with the OpenCode project.
 
+## Preview
+
+![Explorer panel](docs/explorer.svg)
+![Changes and diff](docs/changes.svg)
+![Find with detail focus](docs/find.svg)
+
+The images are rendered previews of the panel layout, not live captures.
+
 ## Demo
 
 ![opencode-explorer demo](docs/demo.gif)
