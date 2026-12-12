@@ -35,10 +35,13 @@ Editing is explicit and user-driven (`e` in the panel, `ctrl+s` to save): the ag
   `ctrl+r` reloads from disk, `esc` cancels with a dirty-confirm). Saving warns
   when the file changed on disk while you were editing. Binary and oversized
   (over 256 KiB) files show a placeholder and cannot be edited here.
-- **Keyboard-first detail pane** — page scrolling (`pgup`/`pgdn`,
-  `ctrl+u`/`ctrl+d`), find-in-file (`ctrl+f`, `n`/`N`), hunk navigation
-  (`]`/`[`) with a hunk counter, unified or split diff, and a `?` help overlay
-  that documents every binding.
+- **Keyboard-first detail pane** — list/detail focus (`ctrl+o`), page scrolling
+  (`pgup`/`pgdn`, `ctrl+u`/`ctrl+d`), find-in-file (`ctrl+f`, `n`/`N`) with
+  match highlighting, hunk navigation (`]`/`[`) with a hunk counter, unified
+  or split diff, and a `?` help overlay that documents every binding.
+- **Cross-view flow** — `Tab` keeps the two views on the same file, `C` jumps
+  from Explorer to the file's diff, and `x` reveals a changed file in the
+  Explorer. `y`/`Y` copy the path or the open detail.
 - **Revision compare** — `c` on any file compares it between working tree, the
   index, `HEAD`, branches, tags, or recent commits (searchable picker, custom
   revisions, either direction), in unified or split view with hunk navigation
@@ -110,7 +113,9 @@ as an overlay.
 | --- | ------ |
 | `ctrl+g` | Toggle the panel (configurable with `keybind`) |
 | `Tab` | Switch Explorer ⇄ Changes |
-| `Esc` | Clear the active filter, else close the panel (focus returns to the prompt) |
+| `ctrl+o` | Move `j`/`k` between the list and the detail pane |
+| `Esc` | Peel back: filter → find → detail focus → close the panel |
+| `q` | Close the panel |
 | `f` | Toggle panel fullscreen |
 | `r` | Refresh git status and the file tree |
 | `?` | Help overlay |
@@ -124,6 +129,8 @@ as an overlay.
 | `←` | Collapse the selected folder |
 | `ctrl+n` | Create a new file and open it in the editor |
 | `/` | Filter the tree by path |
+| `C` | Open the selected changed file in Changes |
+| `y` | Copy the selected path |
 | `G` | Toggle changed-only Explorer |
 | `S` | Cycle status decorations: Default → Full (`✓` clean) → Off |
 
@@ -137,6 +144,7 @@ as an overlay.
 | `d` / `b` | Changes scope / base-branch picker |
 | `z` | Collapse or expand the selected file's group (headers are clickable too) |
 | `/` | Filter changed files by path |
+| `x` | Reveal the selected file in the Explorer |
 
 **Preview / diff**
 
@@ -150,6 +158,7 @@ as an overlay.
 | `c` | Compare the selected file across revisions |
 | `e` | Edit the selected file in-panel |
 | `s` / `w` | Toggle syntax highlighting / line wrap (persisted) |
+| `y` / `Y` | Copy the file path / the detail contents |
 
 **Editing**
 
@@ -157,8 +166,9 @@ as an overlay.
 | --- | ------ |
 | `ctrl+s` | Save the file (warns if the file changed on disk) |
 | `ctrl+r` | Reload the file from disk |
+| `ctrl+-` / `ctrl+.` | Undo / redo |
 | `Esc` | Cancel (confirms when there are unsaved changes) |
-| click / drag | Place the cursor / select text |
+| click / drag | Place the cursor / select text (cursor position is shown as `Ln:Col`) |
 
 Outside the panel: `ctrl+g` (or `/explorer-changes`, or the Command Palette)
 toggles the panel. Mouse clicks on sidebar rows open the panel at that file.

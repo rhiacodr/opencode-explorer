@@ -126,6 +126,8 @@ export interface WorkbenchState {
   filter: string
   changeFilter: string
   collapsedGroups: Record<string, boolean>
+  /** Active find query in the detail pane (empty = no find). */
+  findQuery: string
   selectedPath: string
   selectedChangeKey: string
   mode: "preview" | "diff" | "edit"

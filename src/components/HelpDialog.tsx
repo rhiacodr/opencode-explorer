@@ -28,7 +28,9 @@ export function HelpDialog(props: { ctx: Context }) {
         [toggle(), "Open / close the Explorer + Changes panel"],
         ["/explorer-changes", "Open the panel from the prompt (alias /ec)"],
         ["tab", "Switch Explorer ⇄ Changes"],
-        ["esc", "Clear the active filter, else close the panel"],
+        ["ctrl+o", "Move j/k between the list and the detail pane"],
+        ["esc", "Clear filter → find → detail focus → close"],
+        ["q", "Close the panel"],
         ["f", "Toggle fullscreen"],
         ["r", "Refresh git status and the file tree"],
         ["?", "Show this help"],
@@ -42,6 +44,8 @@ export function HelpDialog(props: { ctx: Context }) {
         ["←", "Collapse the selected folder"],
         ["ctrl+n", "Create a new file and open it in the editor"],
         ["/", "Filter the tree by path"],
+        ["C", "Open the selected changed file in Changes"],
+        ["y", "Copy the selected path"],
         ["G", "Show changed files only"],
         ["S", "Cycle status decorations: default → full → off"],
       ],
@@ -56,6 +60,7 @@ export function HelpDialog(props: { ctx: Context }) {
         ["b", "Pick the base branch"],
         ["z", "Collapse / expand the selected file's group"],
         ["/", "Filter changed files by path"],
+        ["x", "Reveal the selected file in the Explorer"],
       ],
     },
     {
@@ -70,6 +75,7 @@ export function HelpDialog(props: { ctx: Context }) {
         ["w", "Toggle line wrap"],
         ["c", "Compare the file across revisions"],
         ["e", "Edit the file in the panel"],
+        ["y / Y", "Copy the file path / the detail contents"],
       ],
     },
     {
@@ -77,6 +83,7 @@ export function HelpDialog(props: { ctx: Context }) {
       rows: [
         ["ctrl+s", "Save the file"],
         ["ctrl+r", "Reload the file from disk"],
+        ["ctrl+- / ctrl+.", "Undo / redo"],
         ["esc", "Cancel (confirms when there are unsaved changes)"],
         ["click / drag", "Place the cursor / select text"],
       ],

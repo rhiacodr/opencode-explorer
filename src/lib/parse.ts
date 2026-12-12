@@ -225,6 +225,17 @@ export function splitPairs(rows: readonly DiffRow[]): SplitPair[] {
   return pairs
 }
 
+/** Added/removed line counts for a parsed patch (header totals). */
+export function diffStats(rows: readonly DiffRow[]): { additions: number; deletions: number } {
+  let additions = 0
+  let deletions = 0
+  for (const row of rows) {
+    if (row.kind === "add") additions++
+    else if (row.kind === "del") deletions++
+  }
+  return { additions, deletions }
+}
+
 /** Indices of hunk-header rows, for next/previous-hunk navigation. */
 export function hunkRowIndices(rows: readonly DiffRow[]): number[] {
   const indices: number[] = []

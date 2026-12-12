@@ -23,6 +23,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`git diff -R`).
 - Plugin options for `view`, `showIgnored`, `showHidden`, `changedOnly`,
   `syntax`, `wrap`, `decorationMode`, and `sidebar`.
+- List/detail focus toggle (`ctrl+o`): `j`/`k` scroll the detail pane while it
+  is focused.
+- Find-in-file match highlighting, plus `Esc` peeling back through filter →
+  find → detail focus → panel close.
+- Cross-view actions: `C` opens the Explorer selection in Changes, `x` reveals
+  a change in the Explorer, and `Tab` keeps both views on the same file.
+- Copy actions (`y` path, `Y` detail contents), `q` to close, and a visible
+  `Ln:Col` cursor position in the editor.
+- Accurate `+N −M` diff header counts computed from the patch itself.
 
 ### Changed
 
@@ -31,6 +40,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Git-ignored entries are hidden by default.
 - The sidebar shows `+N more` and can be disabled.
 - The Explorer/Changes list width is responsive instead of a fixed 36 columns.
+- The scope selector is labeled `Diff:` so it is clear it does not filter the
+  Changes list.
+- The second compare picker excludes the revision already chosen as `from`.
+- Reloading the editor from disk no longer asks for confirmation when the
+  buffer is clean.
+- Long lines can be scrolled horizontally when wrap is off.
+- A monorepo with many top-level directories no longer auto-expands every one
+  of them on first load.
 
 ### Fixed
 
@@ -43,6 +60,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Refresh preserves the nearest selection instead of jumping to the top.
 - Pressing `j`/`k` in the Changes list no longer queues one git diff per row
   (debounced).
+- Untracked files are listed individually instead of as one opaque directory
+  row (`--untracked-files=all`).
 
 ## [0.1.0] - 2026-12-12
 

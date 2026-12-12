@@ -43,9 +43,11 @@ export function EditPane(props: { ctx: Context; actions: WorkbenchActions; synta
   // Let the panel footer action bar drive save/cancel by mouse.
   actions.requestSave = () => void save()
   actions.requestCancel = () => void cancel()
+  actions.isEditDirty = () => dirty()
   onCleanup(() => {
     actions.requestSave = undefined
     actions.requestCancel = undefined
+    actions.isEditDirty = undefined
     if (highlightTimer !== undefined) clearTimeout(highlightTimer)
     clearHighlights()
   })

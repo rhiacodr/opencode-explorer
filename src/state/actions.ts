@@ -30,6 +30,7 @@ import {
   buildTree,
   changeListRows,
   deletedGhostFiles,
+  diffStats,
   flattenLazy,
   filterChangeEntries,
   flattenTree,
@@ -86,6 +87,7 @@ const initialState = (): WorkbenchState => ({
   filter: "",
   changeFilter: "",
   collapsedGroups: {},
+  findQuery: "",
   selectedPath: "",
   selectedChangeKey: "",
   mode: "preview",
@@ -124,6 +126,7 @@ export interface WorkbenchActions {
   setView(view: "explorer" | "changes"): void
   setFilter(filter: string): void
   setChangeFilter(filter: string): void
+  setFindQuery(query: string): void
   selectExplorerPath(path: string): void
   toggleFolder(path: string): void
   expandAncestors(path: string): void
@@ -134,6 +137,10 @@ export interface WorkbenchActions {
   previewSelectedChange(): void
   toggleGroup(group: GitGroup): void
   createFile(): Promise<void>
+  openInChanges(): void
+  revealInExplorer(): void
+  copyPath(): void
+  copyDetail(): void
   compareSelected(): Promise<void>
   compareFile(file: string): Promise<void>
   editSelected(): void
@@ -161,6 +168,8 @@ export interface WorkbenchActions {
   scrollDetail?: ((delta: number) => void) | undefined
   detailFind?: (() => void) | undefined
   detailFindNext?: ((dir: 1 | -1) => void) | undefined
+  /** Registered by the editor pane so reload can skip the confirm when clean. */
+  isEditDirty?: (() => boolean) | undefined
 }
 
 export function createActions(ctx: Context): WorkbenchActions {
@@ -208,14 +217,9 @@ export function createActions(ctx: Context): WorkbenchActions {
     return commit ? `${commit.short} ${commit.message}`.trim() : token
   }
 
-  const applyPatch = (
-    file: string,
-    patch: string,
-    additions: number,
-    deletions: number,
-    label: string,
-  ) => {
+  const applyPatch = (file: string, patch: string, label: string) => {
     const parsed = parseDiffPatch(patch)
+    const { additions, deletions } = diffStats(parsed)
     const truncated = parsed.length > MAX_DIFF_ROWS
     setState((draft) => {
       draft.mode = "diff"
@@ -267,7 +271,7 @@ export function createActions(ctx: Context): WorkbenchActions {
         fetchWorkingDiff(ctx, runner, location(), state.root, file, scope, base),
       )
       if (disposed || seq !== diffSeq) return
-      applyPatch(file, patch, entry.additions, entry.deletions, label)
+      applyPatch(file, patch, label)
     } catch (error) {
       if (disposed || seq !== diffSeq) return
       setState((draft) => {
@@ -315,7 +319,7 @@ export function createActions(ctx: Context): WorkbenchActions {
         fetchRevDiff(runner, state.root, file, "HEAD", REV_WORKING),
       )
       if (disposed || seq !== diffSeq) return
-      applyPatch(file, patch, decoration?.additions ?? 0, decoration?.deletions ?? 0, "HEAD ⇄ Working tree")
+      applyPatch(file, patch, "HEAD ⇄ Working tree")
     } catch (error) {
       if (disposed || seq !== diffSeq) return
       setState((draft) => {
@@ -337,6 +341,12 @@ export function createActions(ctx: Context): WorkbenchActions {
       draft.error = ""
     })
     if (isBinaryPath(file)) return
+    if (state.changes.some((change) => change.file === file && change.status === "deleted")) {
+      setState((draft) => {
+        draft.previewMessage = "Deleted in the working tree — open its diff instead (Enter)."
+      })
+      return
+    }
     try {
       const base = effectiveBase()
       if (!base) return
@@ -529,7 +539,9 @@ export function createActions(ctx: Context): WorkbenchActions {
       const topDirs = (state.treeChildren[""] ?? [])
         .filter((entry) => entry.kind === "dir")
         .map((entry) => entry.path)
-      if (topDirs.length > 0) {
+      // Auto-expand only small roots: a monorepo with dozens of top-level
+      // directories would otherwise trigger a directory read for each one.
+      if (topDirs.length > 0 && topDirs.length <= 5) {
         setState((draft) => {
           for (const path of topDirs) draft.expanded[path] = true
         })
@@ -678,13 +690,34 @@ export function createActions(ctx: Context): WorkbenchActions {
       void setSettings((draft) => {
         draft.view = view
       }).catch(() => {})
-      if (view === "changes" && state.mode === "preview") {
+      // Keep the two views pointing at the same file when the user switches.
+      // Only do work while the panel is open: startup seeding must stay cheap.
+      if (ctx.ui.panel.current()?.name !== PANEL_NAME) return
+      if (view === "changes") {
+        const entry =
+          state.changes.find((change) => change.file === state.selectedPath) ??
+          state.changes.find(
+            (change) => `${change.group}:${change.file}` === state.selectedChangeKey,
+          )
+        if (!entry) return
+        setState((draft) => {
+          draft.selectedChangeKey = `${entry.group}:${entry.file}`
+        })
+        if (state.mode === "preview" || state.mode === "diff") void loadWorkingDiff(entry)
+      } else {
         const entry = state.changes.find(
           (change) => `${change.group}:${change.file}` === state.selectedChangeKey,
         )
-        if (entry) void loadWorkingDiff(entry)
-      } else if (view === "explorer" && state.mode === "diff" && state.selectedPath) {
-        void loadPreview(state.selectedPath)
+        const file = entry?.file ?? state.selectedPath
+        if (entry) {
+          setState((draft) => {
+            draft.selectedPath = entry.file
+          })
+          actions.expandAncestors(entry.file)
+        }
+        if ((state.mode === "preview" || state.mode === "diff") && file) {
+          void loadPreview(file)
+        }
       }
     },
     setFilter(filter) {
@@ -713,6 +746,11 @@ export function createActions(ctx: Context): WorkbenchActions {
           draft.selectedChangeKey = `${visible[0].group}:${visible[0].file}`
         })
       }
+    },
+    setFindQuery(query) {
+      setState((draft) => {
+        draft.findQuery = query
+      })
     },
     selectExplorerPath(path) {
       setState((draft) => {
@@ -799,6 +837,85 @@ export function createActions(ctx: Context): WorkbenchActions {
         draft.selectedPath = file
       })
       await actions.startEdit(file)
+    },
+    openInChanges() {
+      const entry = state.changes.find((change) => change.file === state.selectedPath)
+      if (!entry) {
+        ctx.ui.toast.show({
+          title: "Explorer Changes",
+          message: "No changes for the selected file.",
+          variant: "warning",
+        })
+        return
+      }
+      // setView syncs the Changes selection from selectedPath and opens the diff.
+      actions.setView("changes")
+    },
+    revealInExplorer() {
+      const entry = state.changes.find(
+        (change) => `${change.group}:${change.file}` === state.selectedChangeKey,
+      )
+      if (!entry) {
+        ctx.ui.toast.show({
+          title: "Explorer Changes",
+          message: "Select a changed file first.",
+          variant: "warning",
+        })
+        return
+      }
+      // setView syncs selectedPath from the Changes selection and previews it.
+      actions.setView("explorer")
+    },
+    copyPath() {
+      const file =
+        state.view === "changes"
+          ? (state.changes.find(
+              (change) => `${change.group}:${change.file}` === state.selectedChangeKey,
+            )?.file ?? state.diffFile)
+          : state.selectedPath
+      if (!file) {
+        ctx.ui.toast.show({
+          title: "Explorer Changes",
+          message: "Select a file first.",
+          variant: "warning",
+        })
+        return
+      }
+      let copied = false
+      try {
+        copied = ctx.renderer.copyToClipboardOSC52(file)
+      } catch {
+        // OSC52 unsupported by this terminal/host.
+      }
+      ctx.ui.toast.show({
+        title: "Explorer Changes",
+        message: copied ? `Copied path: ${file}` : "Clipboard unavailable in this terminal.",
+        variant: copied ? "success" : "warning",
+      })
+    },
+    copyDetail() {
+      const text = state.mode === "preview" ? state.previewText : state.patch
+      if (!text) {
+        ctx.ui.toast.show({
+          title: "Explorer Changes",
+          message: "Nothing to copy here.",
+          variant: "warning",
+        })
+        return
+      }
+      let copied = false
+      try {
+        copied = ctx.renderer.copyToClipboardOSC52(text)
+      } catch {
+        // OSC52 unsupported by this terminal/host.
+      }
+      ctx.ui.toast.show({
+        title: "Explorer Changes",
+        message: copied
+          ? `Copied ${text.length} characters.`
+          : "Clipboard unavailable in this terminal.",
+        variant: copied ? "success" : "warning",
+      })
     },
     openSelected() {
       if (state.view === "changes") {
@@ -969,11 +1086,14 @@ export function createActions(ctx: Context): WorkbenchActions {
         }),
       )
       if (from === undefined) return
+      const toOptions = list.filter((option) => option.value !== from)
       const to = await resolvePick(
         await ctx.ui.dialog.select({
           title: `Compare ${file} — to`,
-          options: list,
-          current: state.compareTo === from ? undefined : state.compareTo,
+          options: toOptions,
+          current: toOptions.some((option) => option.value === state.compareTo)
+            ? state.compareTo
+            : undefined,
           search,
         }),
       )
@@ -1018,14 +1138,7 @@ export function createActions(ctx: Context): WorkbenchActions {
           fetchRevDiff(runner, root, file, actualFrom, actualTo, reverse),
         )
         if (disposed || seq !== diffSeq) return
-        const entry = state.changes.find((change) => change.file === file)
-        applyPatch(
-          file,
-          patch,
-          entry?.additions ?? 0,
-          entry?.deletions ?? 0,
-          `${revLabel(from)} ⇄ ${revLabel(to)}`,
-        )
+        applyPatch(file, patch, `${revLabel(from)} ⇄ ${revLabel(to)}`)
       } catch (error) {
         if (disposed || seq !== diffSeq) return
         setState((draft) => {
@@ -1064,6 +1177,14 @@ export function createActions(ctx: Context): WorkbenchActions {
       }
       if (isBinaryPath(file)) {
         ctx.ui.toast.show({ title: "Explorer Changes", message: "Binary files cannot be edited here.", variant: "warning" })
+        return
+      }
+      if (state.changes.some((change) => change.file === file && change.status === "deleted")) {
+        ctx.ui.toast.show({
+          title: "Explorer Changes",
+          message: "Deleted files cannot be edited here. Open the diff instead.",
+          variant: "warning",
+        })
         return
       }
       try {
@@ -1170,12 +1291,16 @@ export function createActions(ctx: Context): WorkbenchActions {
       if (!file) return
       const base = effectiveBase()
       if (!base) return
-      const reload = await ctx.ui.dialog.confirm({
-        title: "Reload from disk",
-        message: `Reload ${file} from disk? Unsaved edits in the panel will be lost.`,
-        label: { confirm: "Reload", cancel: "Cancel" },
-      })
-      if (!reload) return
+      // Confirm only when the buffer is dirty (or when the editor hasn't
+      // registered its dirty state yet).
+      if (actions.isEditDirty?.() ?? true) {
+        const reload = await ctx.ui.dialog.confirm({
+          title: "Reload from disk",
+          message: `Reload ${file} from disk? Unsaved edits in the panel will be lost.`,
+          label: { confirm: "Reload", cancel: "Cancel" },
+        })
+        if (!reload) return
+      }
       try {
         const content = await runner.enqueue(() =>
           fetchFileContent(runner, base, file, REV_WORKING),

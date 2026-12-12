@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import {
   buildTree,
   changeListRows,
+  diffStats,
   filterChangeEntries,
   findMatchIndices,
   flattenLazy,
@@ -137,6 +138,11 @@ describe("parseDiffPatch", () => {
 
   test("finds hunk rows", () => {
     expect(hunkRowIndices(parseDiffPatch(patch))).toEqual([0])
+  })
+
+  test("diffStats counts added and removed rows", () => {
+    expect(diffStats(parseDiffPatch(patch))).toEqual({ additions: 2, deletions: 1 })
+    expect(diffStats([])).toEqual({ additions: 0, deletions: 0 })
   })
 
   test("splitPairs zips deletions with following additions", () => {

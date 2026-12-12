@@ -14,6 +14,8 @@ interface DetailPaneProps {
   splitActive: boolean
   /** Narrow panel: hide secondary header labels that would otherwise clip. */
   compact: boolean
+  /** The detail pane owns j/k (toggled with ctrl+o). */
+  focused: boolean
 }
 
 function diffColors(theme: Theme, kind: DiffRow["kind"]) {
@@ -29,21 +31,37 @@ function diffColors(theme: Theme, kind: DiffRow["kind"]) {
   }
 }
 
-function UnifiedRow(props: { theme: Theme; row: DiffRow; wrap: boolean }) {
+type MatchKind = "match" | "current" | undefined
+
+function findColors(theme: Theme, match: MatchKind) {
+  if (match === "current") {
+    return { bg: theme.find.background.current, fg: theme.find.text.current }
+  }
+  if (match === "match") return { bg: theme.find.background.match, fg: theme.text.base }
+  return { bg: undefined, fg: undefined }
+}
+
+function UnifiedRow(props: { theme: Theme; row: DiffRow; wrap: boolean; match?: MatchKind }) {
   const theme = props.theme
   const row = props.row
   const colors = diffColors(theme, row.kind)
+  const found = () => findColors(theme, props.match)
   const sign = row.kind === "add" ? "+" : row.kind === "del" ? "−" : row.kind === "hunk" ? "" : " "
   const gutter =
     row.kind === "hunk"
       ? " ".repeat(9)
       : `${String(row.oldLine ?? "").padStart(4)} ${String(row.newLine ?? "").padStart(4)} `
   return (
-    <box flexDirection="row" width="100%">
+    <box flexDirection="row" width="100%" backgroundColor={found().bg}>
       <text fg={theme.text.muted} width={10} flexShrink={0}>
         {gutter}
       </text>
-      <text fg={colors.fg} bg={colors.bg} wrapMode={props.wrap ? "word" : "none"} flexGrow={1}>
+      <text
+        fg={found().fg ?? colors.fg}
+        bg={found().bg ?? colors.bg}
+        wrapMode={props.wrap ? "word" : "none"}
+        flexGrow={1}
+      >
         {sign}
         {row.text}
       </text>
@@ -51,12 +69,19 @@ function UnifiedRow(props: { theme: Theme; row: DiffRow; wrap: boolean }) {
   )
 }
 
-function SplitCell(props: { theme: Theme; row: DiffRow | undefined; side: "left" | "right"; wrap: boolean }) {
+function SplitCell(props: {
+  theme: Theme
+  row: DiffRow | undefined
+  side: "left" | "right"
+  wrap: boolean
+  match?: MatchKind
+}) {
   const theme = props.theme
   const row = props.row
+  const found = () => findColors(theme, props.match)
   if (!row) {
     return (
-      <box width="50%" flexShrink={1}>
+      <box width="50%" flexShrink={1} backgroundColor={found().bg}>
         <text fg={theme.text.muted}> </text>
       </box>
     )
@@ -65,11 +90,16 @@ function SplitCell(props: { theme: Theme; row: DiffRow | undefined; side: "left"
   const line = props.side === "left" ? row.oldLine : row.newLine
   const sign = row.kind === "del" && props.side === "left" ? "−" : row.kind === "add" && props.side === "right" ? "+" : " "
   return (
-    <box flexDirection="row" width="50%" flexShrink={1}>
+    <box flexDirection="row" width="50%" flexShrink={1} backgroundColor={found().bg}>
       <text fg={theme.text.muted} width={5} flexShrink={0}>
         {String(line ?? "").padStart(4)}
       </text>
-      <text fg={colors.fg} bg={colors.bg} wrapMode={props.wrap ? "word" : "none"} flexGrow={1}>
+      <text
+        fg={found().fg ?? colors.fg}
+        bg={found().bg ?? colors.bg}
+        wrapMode={props.wrap ? "word" : "none"}
+        flexGrow={1}
+      >
         {sign}
         {row.text}
       </text>
@@ -85,7 +115,6 @@ export function DetailPane(props: DetailPaneProps) {
 
   let scrollEl: ScrollHandle | undefined
   const [hunkCursor, setHunkCursor] = createSignal(-1)
-  const [findQuery, setFindQuery] = createSignal("")
   const [findMatches, setFindMatches] = createSignal<number[]>([])
   const [findCursor, setFindCursor] = createSignal(-1)
 
@@ -117,10 +146,10 @@ export function DetailPane(props: DetailPaneProps) {
     const value = await ctx.ui.dialog.prompt({
       title: "Find in file",
       placeholder: "Text to find",
-      value: findQuery(),
+      value: state.findQuery,
     })
     if (value === undefined) return
-    setFindQuery(value)
+    props.actions.setFindQuery(value)
     const matches = findMatchIndices(detailLines(), value)
     setFindMatches(matches)
     if (matches.length === 0) {
@@ -139,7 +168,7 @@ export function DetailPane(props: DetailPaneProps) {
   }
 
   const findNext = (dir: 1 | -1) => {
-    if (findQuery().length === 0 || findMatches().length === 0) {
+    if (state.findQuery.length === 0 || findMatches().length === 0) {
       void openFind()
       return
     }
@@ -152,6 +181,18 @@ export function DetailPane(props: DetailPaneProps) {
   const findPosition = () => {
     const at = findMatches().indexOf(findCursor())
     return at < 0 ? 0 : at + 1
+  }
+
+  const matchSet = createMemo(() => new Set(findMatches()))
+  const matchKind = (index: number): MatchKind =>
+    index === findCursor() ? "current" : matchSet().has(index) ? "match" : undefined
+  const matchBg = (index: number) => {
+    const kind = matchKind(index)
+    return kind === "current"
+      ? theme.find.background.current
+      : kind === "match"
+        ? theme.find.background.match
+        : undefined
   }
 
   props.actions.detailFind = () => void openFind()
@@ -178,16 +219,36 @@ export function DetailPane(props: DetailPaneProps) {
     void state.selectedPath
     void state.patch
     void props.splitActive
-    setFindQuery("")
+    props.actions.setFindQuery("")
     setFindMatches([])
     setFindCursor(-1)
   })
 
+  // Esc clears the query from outside this component; drop the matches too.
+  createEffect(() => {
+    if (state.findQuery !== "") return
+    setFindMatches([])
+    setFindCursor(-1)
+  })
+
+  // While finding, render the plain row views so match lines can be
+  // highlighted (the syntax renderables do not expose a line highlight for
+  // arbitrary colors). Closing find restores syntax.
   const syntaxDiffActive = createMemo(
-    () => settings.syntax && props.syntaxStyle !== undefined && state.mode === "diff" && state.patch !== "",
+    () =>
+      settings.syntax &&
+      props.syntaxStyle !== undefined &&
+      state.mode === "diff" &&
+      state.patch !== "" &&
+      state.findQuery === "",
   )
   const syntaxPreviewActive = createMemo(
-    () => settings.syntax && props.syntaxStyle !== undefined && state.mode === "preview" && state.previewText !== "",
+    () =>
+      settings.syntax &&
+      props.syntaxStyle !== undefined &&
+      state.mode === "preview" &&
+      state.previewText !== "" &&
+      state.findQuery === "",
   )
 
   // Reset the hunk cursor whenever a new patch arrives, then scroll on steps.
@@ -233,6 +294,7 @@ export function DetailPane(props: DetailPaneProps) {
       <Show when={state.mode !== "edit"}>
       <box flexDirection="row" gap={1} width="100%">
         <text fg={theme.text.base} flexGrow={1} wrapMode="none">
+          {props.focused ? "▸ " : ""}
           {title() || "Nothing selected"}
         </text>
         <Show when={state.mode === "diff" && state.diffLabel && !props.compact}>
@@ -248,9 +310,9 @@ export function DetailPane(props: DetailPaneProps) {
             hunk {hunkCursor() < 0 ? "–" : hunkCursor() + 1}/{hunks().length}
           </text>
         </Show>
-        <Show when={findQuery()}>
+        <Show when={state.findQuery}>
           <text fg={theme.text.muted} wrapMode="none">
-            find {findPosition()}/{findMatches().length}
+            find "{state.findQuery}" {findPosition()}/{findMatches().length}
           </text>
         </Show>
         <Show when={!props.compact && state.mode !== "edit" && state.root}>
@@ -281,6 +343,7 @@ export function DetailPane(props: DetailPaneProps) {
             flexGrow={1}
             minHeight={0}
             scrollY
+            scrollX={!settings.wrap}
             ref={(el: ScrollHandle) => {
               scrollEl = el
             }}
@@ -300,6 +363,7 @@ export function DetailPane(props: DetailPaneProps) {
             flexGrow={1}
             minHeight={0}
             scrollY
+            scrollX={!settings.wrap}
             ref={(el: ScrollHandle) => {
               scrollEl = el
             }}
@@ -307,11 +371,15 @@ export function DetailPane(props: DetailPaneProps) {
           >
             <For each={previewLines()}>
               {(line, index) => (
-                <box flexDirection="row" width="100%">
+                <box flexDirection="row" width="100%" backgroundColor={matchBg(index())}>
                   <text fg={theme.text.muted} width={5} flexShrink={0}>
                     {String(index() + 1).padStart(4)}
                   </text>
-                  <text fg={theme.text.base} wrapMode={settings.wrap ? "word" : "none"} flexGrow={1}>
+                  <text
+                    fg={matchKind(index()) === "current" ? theme.find.text.current : theme.text.base}
+                    wrapMode={settings.wrap ? "word" : "none"}
+                    flexGrow={1}
+                  >
                     {line === "" ? " " : line}
                   </text>
                 </box>
@@ -326,6 +394,7 @@ export function DetailPane(props: DetailPaneProps) {
             flexGrow={1}
             minHeight={0}
             scrollY
+            scrollX={!settings.wrap}
             ref={(el: ScrollHandle) => {
               scrollEl = el
             }}
@@ -354,13 +423,21 @@ export function DetailPane(props: DetailPaneProps) {
             flexGrow={1}
             minHeight={0}
             scrollY
+            scrollX={!settings.wrap}
             ref={(el: ScrollHandle) => {
               scrollEl = el
             }}
             contentOptions={{ flexDirection: "column", gap: 0 }}
           >
             <For each={state.diffRows}>
-              {(row) => <UnifiedRow theme={theme} row={row} wrap={settings.wrap} />}
+              {(row, index) => (
+                <UnifiedRow
+                  theme={theme}
+                  row={row}
+                  wrap={settings.wrap}
+                  match={matchKind(index())}
+                />
+              )}
             </For>
           </scrollbox>
         </Show>
@@ -371,16 +448,29 @@ export function DetailPane(props: DetailPaneProps) {
             flexGrow={1}
             minHeight={0}
             scrollY
+            scrollX={!settings.wrap}
             ref={(el: ScrollHandle) => {
               scrollEl = el
             }}
             contentOptions={{ flexDirection: "column", gap: 0 }}
           >
             <For each={pairs()}>
-              {(pair) => (
+              {(pair, index) => (
                 <box flexDirection="row" width="100%">
-                  <SplitCell theme={theme} row={pair.left} side="left" wrap={settings.wrap} />
-                  <SplitCell theme={theme} row={pair.right} side="right" wrap={settings.wrap} />
+                  <SplitCell
+                    theme={theme}
+                    row={pair.left}
+                    side="left"
+                    wrap={settings.wrap}
+                    match={matchKind(index())}
+                  />
+                  <SplitCell
+                    theme={theme}
+                    row={pair.right}
+                    side="right"
+                    wrap={settings.wrap}
+                    match={matchKind(index())}
+                  />
                 </box>
               )}
             </For>

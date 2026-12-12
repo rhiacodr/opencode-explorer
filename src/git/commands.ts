@@ -108,8 +108,10 @@ export async function fetchStatus(
   location: { directory: string },
   root: string,
 ): Promise<StatusResult> {
+  // `all` lists each untracked file instead of collapsing a new directory
+  // into one opaque `dir/` row that cannot be diffed or edited sensibly.
   const porcelain = await runner.runGit(
-    "status --porcelain=v1 -z --untracked-files=normal",
+    "status --porcelain=v1 -z --untracked-files=all",
     root,
   )
   const changes = porcelain.exit === 0 ? parsePorcelainZ(porcelain.output) : []
