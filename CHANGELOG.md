@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1](https://github.com/rhiacodr/opencode-explorer/compare/v0.2.0...v0.2.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **ci:** authenticate npm publish with the NPM_TOKEN secret ([#3](https://github.com/rhiacodr/opencode-explorer/issues/3)) ([dcab06f](https://github.com/rhiacodr/opencode-explorer/commit/dcab06fb056f1a53316627a26cb0b8d4b8f25c2a))
+
 ## [0.2.0](https://github.com/rhiacodr/opencode-explorer/compare/v0.1.0...v0.2.0) (2026-12-12)
 
 
