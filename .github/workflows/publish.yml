@@ -1,0 +1,57 @@
+name: Publish
+
+# Publishes to npm when a GitHub release is published (or manually from the
+# Actions tab). CI also runs here so a release can never ship a failing build.
+#
+# One-time setup:
+#   1. Create a granular access token on npmjs.com (package: publish).
+#   2. Add it as a repository secret named NPM_TOKEN
+#      (Settings -> Secrets and variables -> Actions, or `gh secret set NPM_TOKEN`).
+#   3. Tag with the same version as package.json: `git tag v0.1.0 && git push origin v0.1.0`
+#      then publish a GitHub release for that tag.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # npm provenance / trusted publishing
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - name: Verify the tag matches package.json
+        if: github.event_name == 'release'
+        run: |
+          tag="${{ github.event.release.tag_name }}"
+          version="v$(node -p 'require("./package.json").version')"
+          if [ "$tag" != "$version" ]; then
+            echo "Release tag $tag does not match package.json ($version)"
+            exit 1
+          fi
+
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+      - run: bun run build
+
+      # prepublishOnly re-runs the check inside npm publish, so the tarball can
+      # never be built from a failing tree.
+      - run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

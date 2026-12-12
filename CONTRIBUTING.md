@@ -64,3 +64,24 @@ the TUI after changing local plugin code.
 4. CI must pass on Ubuntu and macOS.
 
 For security issues, do **not** open a public issue — see [SECURITY.md](SECURITY.md).
+
+## Releasing
+
+Publishing to npm is automated by the [`Publish`](.github/workflows/publish.yml)
+GitHub Action when a GitHub release is published:
+
+1. Bump `version` in `package.json` and add a `CHANGELOG.md` entry.
+2. Verify locally: `bun run check && bun run build`.
+3. Commit, then tag and push:
+   ```sh
+   git tag vX.Y.Z
+   git push origin vX.Y.Z
+   ```
+4. Draft a GitHub release for that tag and publish it. The action checks that
+   the tag matches `package.json`, re-runs typecheck/tests, and runs
+   `npm publish --provenance`.
+
+It needs the `NPM_TOKEN` repository secret (a granular npm token with publish
+access). If you later set up [npm trusted publishing](https://docs.npmjs.com/trusted-publishers)
+(OIDC), the secret can be removed. You can also re-run the workflow manually
+from the Actions tab.
