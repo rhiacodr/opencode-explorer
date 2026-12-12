@@ -3,12 +3,14 @@ name: Publish
 # Publishes to npm when a GitHub release is published (or manually from the
 # Actions tab). CI also runs here so a release can never ship a failing build.
 #
-# One-time setup:
-#   1. Create a granular access token on npmjs.com (package: publish).
-#   2. Add it as a repository secret named NPM_TOKEN
-#      (Settings -> Secrets and variables -> Actions, or `gh secret set NPM_TOKEN`).
-#   3. Tag with the same version as package.json: `git tag v0.1.0 && git push origin v0.1.0`
-#      then publish a GitHub release for that tag.
+# One-time setup (npm trusted publishing, no long-lived token):
+#   1. On npmjs.com: package -> Settings -> Trusted Publisher -> GitHub Actions
+#      with repository `rhiacodr/opencode-explorer` and workflow `publish.yml`.
+#   2. Make sure the release tag matches package.json:
+#      `git tag v0.1.0 && git push origin v0.1.0`, then publish the GitHub release.
+#
+# The npm CLI exchanges the GitHub OIDC token (id-token: write) for a
+# short-lived publish credential, and provenance is generated automatically.
 
 on:
   release:
@@ -35,6 +37,8 @@ jobs:
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
+      # Trusted publishing needs npm >= 11.5.1; Node 22 ships npm 10.
+      - run: npm install -g npm@^11
 
       - name: Verify the tag matches package.json
         if: github.event_name == 'release'
@@ -53,5 +57,3 @@ jobs:
       # prepublishOnly re-runs the check inside npm publish, so the tarball can
       # never be built from a failing tree.
       - run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

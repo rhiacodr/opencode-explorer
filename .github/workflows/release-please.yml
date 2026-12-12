@@ -1,0 +1,30 @@
+name: Release Please
+
+# Turns conventional commits on main into a release PR (version bump +
+# CHANGELOG). Merging that PR creates the tag and GitHub release, which in turn
+# triggers the Publish workflow (npm).
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@v4
+        with:
+          # A fine-grained PAT (contents + pull requests: write) makes release
+          # PRs trigger CI. With the default GITHUB_TOKEN, GitHub does not run
+          # other workflows on PRs created by the action.
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

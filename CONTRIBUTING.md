@@ -67,21 +67,27 @@ For security issues, do **not** open a public issue — see [SECURITY.md](SECURI
 
 ## Releasing
 
-Publishing to npm is automated by the [`Publish`](.github/workflows/publish.yml)
-GitHub Action when a GitHub release is published:
+Releases are automated with [release-please](https://github.com/googleapis/release-please)
+and the [`Publish`](.github/workflows/publish.yml) workflow:
 
-1. Bump `version` in `package.json` and add a `CHANGELOG.md` entry.
-2. Verify locally: `bun run check && bun run build`.
-3. Commit, then tag and push:
-   ```sh
-   git tag vX.Y.Z
-   git push origin vX.Y.Z
-   ```
-4. Draft a GitHub release for that tag and publish it. The action checks that
-   the tag matches `package.json`, re-runs typecheck/tests, and runs
-   `npm publish --provenance`.
+1. Merge changes to `main` using
+   [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`,
+   `fix:`, `chore:`, `feat!:` for breaking changes).
+2. Release Please opens (and keeps updating) a release PR with the version bump
+   and `CHANGELOG.md` entry.
+3. Merge the release PR. It creates the `vX.Y.Z` tag and a GitHub release.
+4. The release triggers `Publish`, which re-runs typecheck/tests and publishes
+   to npm with provenance.
 
-It needs the `NPM_TOKEN` repository secret (a granular npm token with publish
-access). If you later set up [npm trusted publishing](https://docs.npmjs.com/trusted-publishers)
-(OIDC), the secret can be removed. You can also re-run the workflow manually
-from the Actions tab.
+Notes:
+
+- Set the `RELEASE_PLEASE_TOKEN` repository secret (fine-grained PAT with
+  contents + pull requests write access) so release PRs trigger CI. With the
+  default `GITHUB_TOKEN`, GitHub does not run other workflows on PRs created by
+  the action, and the release PR must be merged with an admin bypass.
+- npm authentication uses [trusted publishing](https://docs.npmjs.com/trusted-publishers)
+  (OIDC), not a stored token. Configure it once on npmjs.com: package settings →
+  Trusted Publisher → GitHub Actions, repository `rhiacodr/opencode-explorer`,
+  workflow `publish.yml`.
+- You can re-run `Publish` manually from the Actions tab, but the version in
+  `package.json` must not already exist on npm.
