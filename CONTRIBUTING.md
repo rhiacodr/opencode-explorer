@@ -109,6 +109,8 @@ Notes:
 - npm authentication uses [trusted publishing](https://docs.npmjs.com/trusted-publishers)
   (OIDC), not a stored token. Configure it once on npmjs.com: package settings →
   Trusted Publisher → GitHub Actions, repository `rhiacodr/opencode-explorer`,
-  workflow `publish.yml`.
+  workflow `publish.yml`. If trusted publishing is unavailable, set the
+  repository variable `NPM_USE_TOKEN=true` to fall back to the `NPM_TOKEN`
+  secret.
 - You can re-run `Publish` manually from the Actions tab, but the version in
   `package.json` must not already exist on npm.
