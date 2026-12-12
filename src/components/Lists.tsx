@@ -5,6 +5,7 @@ import {
   buildTree,
   changeListRows,
   deletedGhostFiles,
+  filterChangeEntries,
   flattenLazy,
   flattenTree,
   groupTitle,
@@ -118,7 +119,9 @@ export function ExplorerList(props: { ctx: Context; actions: WorkbenchActions })
         </text>
       </Show>
       <Show when={state.loaded && rows().length === 0}>
-        <text fg={theme.text.muted}>No files match.</text>
+        <text fg={theme.text.muted}>
+          {state.filter ? "No files match." : "No files found."}
+        </text>
       </Show>
       <scrollbox
         width="100%"
@@ -173,7 +176,8 @@ export function ChangesList(props: { ctx: Context; actions: WorkbenchActions }) 
   const state = props.actions.state
   let scrollEl: ScrollHandle | undefined
 
-  const rows = createMemo(() => changeListRows(state.changes))
+  const visible = createMemo(() => filterChangeEntries(state.changes, state.changeFilter))
+  const rows = createMemo(() => changeListRows(visible(), state.collapsedGroups))
 
   createEffect(() => {
     const selected = state.selectedChangeKey
@@ -190,8 +194,16 @@ export function ChangesList(props: { ctx: Context; actions: WorkbenchActions }) 
 
   return (
     <box flexDirection="column" flexGrow={1} minHeight={0} minWidth={0}>
+      <Show when={state.changeFilter}>
+        <text fg={theme.text.feedback.warning.base}>
+          Filter: {state.changeFilter} (esc clears)
+        </text>
+      </Show>
       <Show when={!state.loading && state.changes.length === 0 && !state.error}>
         <text fg={theme.text.muted}>Working tree clean.</text>
+      </Show>
+      <Show when={state.changes.length > 0 && visible().length === 0}>
+        <text fg={theme.text.muted}>No changes match.</text>
       </Show>
       <scrollbox
         width="100%"
@@ -209,42 +221,48 @@ export function ChangesList(props: { ctx: Context; actions: WorkbenchActions }) 
               when={row.kind === "entry"}
               fallback={
                 row.kind === "header" ? (
-                  <text fg={theme.text.muted}>
-                    {groupTitle(row.group)} ({row.count})
-                  </text>
+                  <box onMouseDown={() => props.actions.toggleGroup(row.group)}>
+                    <text fg={theme.text.muted} wrapMode="none">
+                      {row.collapsed ? "▸ " : "▾ "}
+                      {groupTitle(row.group)} ({row.count})
+                    </text>
+                  </box>
                 ) : null
               }
             >
-                  {row.kind === "entry" && (
-                    <box
-                      flexDirection="row"
-                      width="100%"
-                      backgroundColor={
-                        state.selectedChangeKey === row.key
-                          ? theme.diff.background.context
-                          : undefined
-                      }
-                      onMouseDown={() => openEntry(row.entry)}
-                    >
-                      <text
-                        fg={
-                          state.selectedChangeKey === row.key
-                            ? theme.text.base
-                            : theme.text.muted
-                        }
-                        flexGrow={1} wrapMode="none"
-                      >
-                        {"  "}
-                        {row.entry.file}
-                      </text>
-                      <text fg={statusColor(theme, statusLetter(row.entry.status))}>
-                        {statusLetter(row.entry.status)}{" "}
-                      </text>
-                      <text fg={theme.text.muted}>
-                        +{row.entry.additions} −{row.entry.deletions}
-                      </text>
-                    </box>
-                  )}
+              {row.kind === "entry" && (
+                <box
+                  flexDirection="row"
+                  width="100%"
+                  backgroundColor={
+                    state.selectedChangeKey === row.key
+                      ? theme.diff.background.context
+                      : undefined
+                  }
+                  onMouseDown={() => openEntry(row.entry)}
+                >
+                  <text
+                    fg={
+                      state.selectedChangeKey === row.key
+                        ? theme.text.base
+                        : theme.text.muted
+                    }
+                    flexGrow={1}
+                    wrapMode="none"
+                  >
+                    {"  "}
+                    {row.entry.origFile
+                      ? `${row.entry.origFile} → ${row.entry.file}`
+                      : row.entry.file}
+                  </text>
+                  <text fg={statusColor(theme, statusLetter(row.entry.status))}>
+                    {statusLetter(row.entry.status)}{" "}
+                  </text>
+                  <text fg={theme.text.muted}>
+                    +{row.entry.additions} −{row.entry.deletions}
+                  </text>
+                </box>
+              )}
             </Show>
           )}
         </For>

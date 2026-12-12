@@ -1,12 +1,14 @@
 /** @jsxImportSource @opentui/solid */
-import { createEffect, createMemo, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, Show } from "solid-js"
 import { generateSyntax } from "@opencode/theme/tui"
 import type { Context, PanelInput } from "@opencode/plugin/tui/context"
 import { PANEL_NAME } from "../config"
 import { totalsByFile } from "../lib/parse"
+import { escapeTarget, scopeLabel } from "../lib/workbench"
 import type { WorkbenchActions } from "../state/actions"
 import { ChangesList, ExplorerList } from "./Lists"
 import { DetailPane } from "./DetailPane"
+import { HelpDialog } from "./HelpDialog"
 
 const WIDE_MIN_WIDTH = 76
 const SPLIT_MIN_WIDTH = 110
@@ -17,6 +19,7 @@ export function WorkbenchPanel(props: { ctx: Context; input: PanelInput; actions
   const state = props.actions.state
   const settings = props.actions.settings
   const actions = props.actions
+  const [detailFocus, setDetailFocus] = createSignal(false)
 
   const syntaxStyle = createMemo(() => {
     void ctx.theme.text.base
@@ -42,11 +45,36 @@ export function WorkbenchPanel(props: { ctx: Context; input: PanelInput; actions
     }
   })
 
+  // Detail focus is a transient mode: drop it when the panel closes.
+  createEffect(() => {
+    if (props.input.name !== PANEL_NAME) setDetailFocus(false)
+  })
+
   const wide = createMemo(() => props.input.width >= WIDE_MIN_WIDTH)
   const splitActive = createMemo(
     () => state.split && props.input.width >= SPLIT_MIN_WIDTH && state.mode === "diff",
   )
   const changeCount = createMemo(() => totalsByFile(state.statusByFile).count)
+  const listWidth = createMemo(() =>
+    wide() ? Math.max(28, Math.min(44, Math.floor(props.input.width * 0.32))) : "100%",
+  )
+  const roomy = createMemo(() => props.input.width >= 64)
+
+  const showHelp = () => {
+    ctx.ui.dialog.show(() => <HelpDialog ctx={ctx} />)
+  }
+
+  const footerHint = () => {
+    if (state.mode === "edit") return "ctrl+s save · ctrl+r reload · esc cancel"
+    if (detailFocus()) return "detail focus · j/k scroll · ctrl+o back · ? help"
+    if (state.view === "explorer") {
+      return state.root
+        ? "j/k move · Enter preview · / filter · ? help"
+        : "j/k move · Enter preview · e edit · ? help"
+    }
+    if (state.mode === "diff") return "pgup/pgdn scroll · ]/[ hunk · ctrl+f find · ? help"
+    return "j/k file · Enter diff · p preview · / filter · ? help"
+  }
 
   const promptFilter = async () => {
     const value = await ctx.ui.dialog.prompt({
@@ -57,9 +85,18 @@ export function WorkbenchPanel(props: { ctx: Context; input: PanelInput; actions
     if (value !== undefined) actions.setFilter(value)
   }
 
+  const promptChangeFilter = async () => {
+    const value = await ctx.ui.dialog.prompt({
+      title: "Filter changes",
+      placeholder: "Type to filter changed files",
+      value: state.changeFilter,
+    })
+    if (value !== undefined) actions.setChangeFilter(value)
+  }
+
   ctx.keymap.layer(() => {
     const inPanel = props.input.name === PANEL_NAME
-    const filtering = state.filter.length > 0
+    const filtering = state.filter.length > 0 || state.changeFilter.length > 0
     return {
       // No `mode: "global"`: a global layer at this priority would swallow
       // keys (arrows/Enter) that dialogs like the revision picker need.
@@ -69,8 +106,7 @@ export function WorkbenchPanel(props: { ctx: Context; input: PanelInput; actions
       priority: 20,
       enabled: () => inPanel && state.mode !== "edit",
       bindings: [
-        "explorer-changes.close",
-        "explorer-changes.clear-filter",
+        "explorer-changes.escape",
         "explorer-changes.switch-view",
         "explorer-changes.next",
         "explorer-changes.prev",
@@ -91,30 +127,57 @@ export function WorkbenchPanel(props: { ctx: Context; input: PanelInput; actions
         "explorer-changes.base",
         "explorer-changes.next-hunk",
         "explorer-changes.previous-hunk",
+        "explorer-changes.scroll-page-up",
+        "explorer-changes.scroll-page-down",
+        "explorer-changes.scroll-half-up",
+        "explorer-changes.scroll-half-down",
+        "explorer-changes.find",
+        "explorer-changes.find-next",
+        "explorer-changes.find-previous",
+        "explorer-changes.preview",
+        "explorer-changes.toggle-group",
+        "explorer-changes.new-file",
+        "explorer-changes.help",
+        "explorer-changes.focus-detail",
+        "explorer-changes.close-q",
+        "explorer-changes.open-in-changes",
+        "explorer-changes.reveal-in-explorer",
+        "explorer-changes.copy-path",
+        "explorer-changes.copy-detail",
       ],
       commands: [
         {
-          id: "explorer-changes.close",
-          title: "Explorer Changes: Close Panel",
+          id: "explorer-changes.escape",
+          title: "Explorer Changes: Back / Close",
           group: "Explorer Changes",
           bind: "escape",
-          enabled: !filtering,
-          run: () => actions.closePanel(),
-        },
-        {
-          id: "explorer-changes.clear-filter",
-          title: "Explorer Changes: Clear Filter",
-          group: "Explorer Changes",
-          bind: "escape",
-          enabled: filtering,
-          run: () => actions.setFilter(""),
+          run: () => {
+            const target = escapeTarget({
+              filtering,
+              findActive: state.findQuery.length > 0,
+              detailFocus: detailFocus(),
+            })
+            if (target === "filter") {
+              actions.setFilter("")
+              actions.setChangeFilter("")
+            } else if (target === "find") {
+              actions.setFindQuery("")
+            } else if (target === "unfocus") {
+              setDetailFocus(false)
+            } else {
+              actions.closePanel()
+            }
+          },
         },
         {
           id: "explorer-changes.switch-view",
           title: "Explorer Changes: Switch View",
           group: "Explorer Changes",
           bind: "tab",
-          run: () => actions.setView(state.view === "explorer" ? "changes" : "explorer"),
+          run: () => {
+            setDetailFocus(false)
+            actions.setView(state.view === "explorer" ? "changes" : "explorer")
+          },
         },
         {
           id: "explorer-changes.next",
@@ -122,7 +185,11 @@ export function WorkbenchPanel(props: { ctx: Context; input: PanelInput; actions
           group: "Explorer Changes",
           bind: "j",
           run: () =>
-            state.view === "explorer" ? actions.navExplorer(1) : actions.navChange(1),
+            detailFocus()
+              ? actions.scrollDetail?.(1)
+              : state.view === "explorer"
+                ? actions.navExplorer(1)
+                : actions.navChange(1),
         },
         {
           id: "explorer-changes.next-down",
@@ -130,7 +197,11 @@ export function WorkbenchPanel(props: { ctx: Context; input: PanelInput; actions
           group: "Explorer Changes",
           bind: "down",
           run: () =>
-            state.view === "explorer" ? actions.navExplorer(1) : actions.navChange(1),
+            detailFocus()
+              ? actions.scrollDetail?.(1)
+              : state.view === "explorer"
+                ? actions.navExplorer(1)
+                : actions.navChange(1),
         },
         {
           id: "explorer-changes.prev",
@@ -138,7 +209,11 @@ export function WorkbenchPanel(props: { ctx: Context; input: PanelInput; actions
           group: "Explorer Changes",
           bind: "k",
           run: () =>
-            state.view === "explorer" ? actions.navExplorer(-1) : actions.navChange(-1),
+            detailFocus()
+              ? actions.scrollDetail?.(-1)
+              : state.view === "explorer"
+                ? actions.navExplorer(-1)
+                : actions.navChange(-1),
         },
         {
           id: "explorer-changes.prev-up",
@@ -146,7 +221,11 @@ export function WorkbenchPanel(props: { ctx: Context; input: PanelInput; actions
           group: "Explorer Changes",
           bind: "up",
           run: () =>
-            state.view === "explorer" ? actions.navExplorer(-1) : actions.navChange(-1),
+            detailFocus()
+              ? actions.scrollDetail?.(-1)
+              : state.view === "explorer"
+                ? actions.navExplorer(-1)
+                : actions.navChange(-1),
         },
         {
           id: "explorer-changes.open",
@@ -251,7 +330,21 @@ export function WorkbenchPanel(props: { ctx: Context; input: PanelInput; actions
           title: "Explorer Changes: Filter Files",
           group: "Explorer Changes",
           bind: "/",
-          run: () => void promptFilter(),
+          run: () => {
+            if (state.view === "changes") {
+              void promptChangeFilter()
+              return
+            }
+            void promptFilter()
+          },
+        },
+        {
+          id: "explorer-changes.find",
+          title: "Explorer Changes: Find In File",
+          group: "Explorer Changes",
+          bind: "ctrl+f",
+          enabled: state.mode === "preview" || state.mode === "diff",
+          run: () => actions.detailFind?.(),
         },
         {
           id: "explorer-changes.scope",
@@ -287,6 +380,128 @@ export function WorkbenchPanel(props: { ctx: Context; input: PanelInput; actions
           enabled: state.mode === "diff",
           run: () => actions.stepHunk(-1),
         },
+        {
+          id: "explorer-changes.scroll-page-up",
+          title: "Explorer Changes: Scroll Detail Up",
+          group: "Explorer Changes",
+          bind: "pageup",
+          run: () => actions.scrollDetail?.(-12),
+        },
+        {
+          id: "explorer-changes.scroll-page-down",
+          title: "Explorer Changes: Scroll Detail Down",
+          group: "Explorer Changes",
+          bind: "pagedown",
+          run: () => actions.scrollDetail?.(12),
+        },
+        {
+          id: "explorer-changes.scroll-half-up",
+          title: "Explorer Changes: Scroll Detail Half Page Up",
+          group: "Explorer Changes",
+          bind: "ctrl+u",
+          run: () => actions.scrollDetail?.(-8),
+        },
+        {
+          id: "explorer-changes.scroll-half-down",
+          title: "Explorer Changes: Scroll Detail Half Page Down",
+          group: "Explorer Changes",
+          bind: "ctrl+d",
+          run: () => actions.scrollDetail?.(8),
+        },
+        {
+          id: "explorer-changes.find-next",
+          title: "Explorer Changes: Next Find Match",
+          group: "Explorer Changes",
+          bind: "n",
+          run: () => actions.detailFindNext?.(1),
+        },
+        {
+          id: "explorer-changes.find-previous",
+          title: "Explorer Changes: Previous Find Match",
+          group: "Explorer Changes",
+          bind: "shift+n",
+          run: () => actions.detailFindNext?.(-1),
+        },
+        {
+          id: "explorer-changes.preview",
+          title: "Explorer Changes: Preview File",
+          group: "Explorer Changes",
+          bind: "p",
+          enabled: state.view === "changes",
+          run: () => actions.previewSelectedChange(),
+        },
+        {
+          id: "explorer-changes.toggle-group",
+          title: "Explorer Changes: Toggle Change Group",
+          group: "Explorer Changes",
+          bind: "z",
+          enabled: state.view === "changes",
+          run: () => {
+            const entry = state.changes.find(
+              (change) => `${change.group}:${change.file}` === state.selectedChangeKey,
+            )
+            if (entry) actions.toggleGroup(entry.group)
+          },
+        },
+        {
+          id: "explorer-changes.new-file",
+          title: "Explorer Changes: New File",
+          group: "Explorer Changes",
+          bind: "ctrl+n",
+          enabled: state.view === "explorer",
+          run: () => void actions.createFile(),
+        },
+        {
+          id: "explorer-changes.help",
+          title: "Explorer Changes: Show Help",
+          group: "Explorer Changes",
+          bind: "shift+/",
+          run: showHelp,
+        },
+        {
+          id: "explorer-changes.focus-detail",
+          title: "Explorer Changes: Toggle Detail Focus",
+          group: "Explorer Changes",
+          bind: "ctrl+o",
+          run: () => setDetailFocus((focused) => !focused),
+        },
+        {
+          id: "explorer-changes.close-q",
+          title: "Explorer Changes: Close Panel (q)",
+          group: "Explorer Changes",
+          bind: "q",
+          run: () => actions.closePanel(),
+        },
+        {
+          id: "explorer-changes.open-in-changes",
+          title: "Explorer Changes: Open File In Changes",
+          group: "Explorer Changes",
+          bind: "shift+c",
+          enabled: state.view === "explorer",
+          run: () => actions.openInChanges(),
+        },
+        {
+          id: "explorer-changes.reveal-in-explorer",
+          title: "Explorer Changes: Reveal In Explorer",
+          group: "Explorer Changes",
+          bind: "x",
+          enabled: state.view === "changes",
+          run: () => actions.revealInExplorer(),
+        },
+        {
+          id: "explorer-changes.copy-path",
+          title: "Explorer Changes: Copy Path",
+          group: "Explorer Changes",
+          bind: "y",
+          run: () => actions.copyPath(),
+        },
+        {
+          id: "explorer-changes.copy-detail",
+          title: "Explorer Changes: Copy Detail",
+          group: "Explorer Changes",
+          bind: "shift+y",
+          run: () => actions.copyDetail(),
+        },
       ],
     }
   })
@@ -317,7 +532,9 @@ export function WorkbenchPanel(props: { ctx: Context; input: PanelInput; actions
               onMouseDown={() => actions.setView("changes")}
               backgroundColor={state.view === "changes" ? theme.diff.background.context : undefined}
             >
-              <text fg={theme.text.base} wrapMode="none">{state.root ? `Changes (${changeCount()})` : ""}</text>
+              <text fg={state.root ? theme.text.base : theme.text.muted} wrapMode="none">
+                {state.root ? `Changes (${changeCount()})` : "Changes (no git)"}
+              </text>
             </box>
             <box flexGrow={1} />
             <Show when={state.loading}>
@@ -326,18 +543,15 @@ export function WorkbenchPanel(props: { ctx: Context; input: PanelInput; actions
             <Show when={state.branch}>
               <text fg={theme.text.muted} wrapMode="none">⎇ {state.branch}</text>
             </Show>
-            <text fg={theme.text.muted} wrapMode="none">[r]</text>
+            <box onMouseDown={showHelp}>
+              <text fg={theme.text.muted} wrapMode="none">[?]</text>
+            </box>
           </box>
           <Show when={state.view === "changes" && state.root}>
             <box flexDirection="row" gap={1} height={1} flexShrink={0}>
               <box flexShrink={0} onMouseDown={() => void actions.pickScope()}>
                 <text fg={theme.text.muted} wrapMode="none">
-                  {state.scope === "working"
-                    ? "Working vs HEAD"
-                    : state.scope === "staged"
-                      ? "Staged vs HEAD"
-                      : `Branch vs ${state.base}`}{" "}
-                  [d]
+                  Diff: {scopeLabel(state.scope, state.base)} [d]
                 </text>
               </box>
               <box flexShrink={0} onMouseDown={() => void actions.pickBase()}>
@@ -372,7 +586,7 @@ export function WorkbenchPanel(props: { ctx: Context; input: PanelInput; actions
               <text fg={theme.text.muted} wrapMode="none">{state.view === "explorer" ? `[Hidden${settings.showHidden !== false ? " ✓" : ""}]` : ""}</text>
             </box>
             <box flexShrink={0} onMouseDown={() => actions.cycleDecoration()}>
-              <text fg={theme.text.muted} wrapMode="none">{state.view === "explorer" && state.root ? `[S:${settings.decorationMode ?? "default"}]` : ""}</text>
+              <text fg={theme.text.muted} wrapMode="none">{state.view === "explorer" && state.root ? `[deco:${settings.decorationMode ?? "default"}]` : ""}</text>
             </box>
           </box>
 
@@ -380,45 +594,38 @@ export function WorkbenchPanel(props: { ctx: Context; input: PanelInput; actions
           <text fg={theme.text.feedback.error.base}>{state.error}</text>
         </Show>
 
-        <Show when={state.view === "explorer"}>
+        {/* One DetailPane instance for both views: switching views must not
+            unmount the editor and drop an unsaved buffer. */}
+        <box
+          flexDirection={wide() ? "row" : "column"}
+          gap={1}
+          width="100%"
+          flexGrow={1}
+          minHeight={0}
+        >
           <box
-            flexDirection={wide() ? "row" : "column"}
-            gap={1}
-            width="100%"
-            flexGrow={1}
-            minHeight={0}
+            width={listWidth()}
+            height={wide() ? "100%" : 12}
+            flexShrink={0}
+            minWidth={0}
+            onMouseDown={() => setDetailFocus(false)}
           >
-            <box
-              width={wide() ? 36 : "100%"}
-              height={wide() ? "100%" : 12}
-              flexShrink={0}
-              minWidth={0}
+            <Show
+              when={state.view === "explorer"}
+              fallback={<ChangesList ctx={ctx} actions={actions} />}
             >
               <ExplorerList ctx={ctx} actions={actions} />
-            </box>
-            <DetailPane ctx={ctx} actions={actions} syntaxStyle={syntaxStyle()} splitActive={splitActive()} compact={props.input.width < 110} />
+            </Show>
           </box>
-        </Show>
-
-        <Show when={state.view === "changes"}>
-          <box
-            flexDirection={wide() ? "row" : "column"}
-            gap={1}
-            width="100%"
-            flexGrow={1}
-            minHeight={0}
-          >
-            <box
-              width={wide() ? 36 : "100%"}
-              height={wide() ? "100%" : 12}
-              flexShrink={0}
-              minWidth={0}
-            >
-              <ChangesList ctx={ctx} actions={actions} />
-            </box>
-            <DetailPane ctx={ctx} actions={actions} syntaxStyle={syntaxStyle()} splitActive={splitActive()} compact={props.input.width < 110} />
-          </box>
-        </Show>
+          <DetailPane
+            ctx={ctx}
+            actions={actions}
+            syntaxStyle={syntaxStyle()}
+            splitActive={splitActive()}
+            compact={props.input.width < 110}
+            focused={detailFocus()}
+          />
+        </box>
 
         {/* Clickable action bar (always mounted; labels blank when the action
             is not relevant to the current view/mode). Two rows so the core
@@ -443,12 +650,19 @@ export function WorkbenchPanel(props: { ctx: Context; input: PanelInput; actions
               () => void actions.pickScope(),
             )}
             {actionChip(
-              state.mode !== "edit" && state.root && state.view === "changes" ? "[base b]" : "",
+              roomy() && state.mode !== "edit" && state.root && state.view === "changes"
+                ? "[base b]"
+                : "",
               theme.text.base,
               () => void actions.pickBase(),
             )}
             {actionChip(
-              state.mode !== "edit" && state.root && state.mode === "diff"
+              state.mode !== "edit" && state.view === "changes" ? "[preview p]" : "",
+              theme.text.base,
+              () => actions.previewSelectedChange(),
+            )}
+            {actionChip(
+              roomy() && state.mode !== "edit" && state.root && state.mode === "diff"
                 ? `[${state.split ? "unified" : "split"} v]`
                 : "",
               theme.text.base,
@@ -457,16 +671,37 @@ export function WorkbenchPanel(props: { ctx: Context; input: PanelInput; actions
           </box>
           <box flexDirection="row" gap={1} height={1} flexShrink={0}>
             {actionChip(
-              state.mode !== "edit" && state.view === "explorer" ? "[filter /]" : "",
+              roomy() && state.mode !== "edit" && state.view === "explorer"
+                ? "[new ctrl+n]"
+                : "",
               theme.text.muted,
-              () => void promptFilter(),
+              () => void actions.createFile(),
             )}
-            {actionChip(state.mode !== "edit" ? "[refresh r]" : "", theme.text.muted, () =>
-              void actions.refresh(),
+            {actionChip(state.mode !== "edit" ? "[filter /]" : "", theme.text.muted, () => {
+              if (state.view === "changes") {
+                void promptChangeFilter()
+              } else {
+                void promptFilter()
+              }
+            })}
+            {actionChip(
+              roomy() &&
+                state.mode !== "edit" &&
+                (state.mode === "preview" || state.mode === "diff")
+                ? "[find ctrl+f]"
+                : "",
+              theme.text.muted,
+              () => actions.detailFind?.(),
+            )}
+            {actionChip(
+              roomy() && state.mode !== "edit" ? "[refresh r]" : "",
+              theme.text.muted,
+              () => void actions.refresh(),
             )}
             {actionChip(state.mode !== "edit" ? "[full f]" : "", theme.text.muted, () =>
               props.input.toggleFullscreen(),
             )}
+            {actionChip(state.mode !== "edit" ? "[help ?]" : "", theme.text.muted, showHelp)}
             {actionChip(state.mode !== "edit" ? "[close esc]" : "", theme.text.muted, () =>
               actions.closePanel(),
             )}
@@ -474,13 +709,7 @@ export function WorkbenchPanel(props: { ctx: Context; input: PanelInput; actions
         </box>
 
         <text fg={theme.text.muted} wrapMode="none">
-          {state.mode === "edit"
-            ? "click text to place cursor · drag to select"
-            : state.view === "explorer"
-              ? state.root
-                ? "j/k move · Enter preview · Tab changes"
-                : "j/k move · Enter preview · e edit"
-              : "j/k file · Enter diff · ]/[ hunk · Tab explorer"}
+          {footerHint()}
         </text>
       </box>
     </Show>

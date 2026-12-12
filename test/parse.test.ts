@@ -2,6 +2,9 @@ import { describe, expect, test } from "bun:test"
 import {
   buildTree,
   changeListRows,
+  diffStats,
+  filterChangeEntries,
+  findMatchIndices,
   flattenLazy,
   flattenTree,
   hunkRowIndices,
@@ -17,6 +20,7 @@ import {
   resolveWithinRoot,
   shellQuote,
   splitPairs,
+  stepMatch,
   syntaxFiletype,
 } from "../src/lib/parse"
 import type { FsEntry } from "../src/types"
@@ -86,6 +90,20 @@ describe("parsePorcelainZ", () => {
       { file: "deleted.ts", origFile: undefined, status: "deleted", group: "unstaged", additions: 0, deletions: 0 },
     ])
   })
+
+  test("copy records keep the origin path", () => {
+    const entries = parsePorcelainZ(["C  copied.ts", "orig.ts", ""].join("\0"))
+    expect(entries).toEqual([
+      {
+        file: "copied.ts",
+        origFile: "orig.ts",
+        status: "renamed",
+        group: "staged",
+        additions: 0,
+        deletions: 0,
+      },
+    ])
+  })
 })
 
 describe("parseNumstatZ", () => {
@@ -134,6 +152,16 @@ describe("parseDiffPatch", () => {
 
   test("finds hunk rows", () => {
     expect(hunkRowIndices(parseDiffPatch(patch))).toEqual([0])
+  })
+
+  test("diffStats counts added and removed rows", () => {
+    expect(diffStats(parseDiffPatch(patch))).toEqual({ additions: 2, deletions: 1 })
+    expect(diffStats([])).toEqual({ additions: 0, deletions: 0 })
+  })
+
+  test("diffStats spans multiple hunks", () => {
+    const multi = ["@@ -1 +1 @@", "-a", "+b", "@@ -10,2 +10,3 @@", "-c", "+d", "+e"].join("\n")
+    expect(diffStats(parseDiffPatch(multi))).toEqual({ additions: 3, deletions: 2 })
   })
 
   test("splitPairs zips deletions with following additions", () => {
@@ -186,6 +214,10 @@ describe("buildTree + flattenTree", () => {
     const rows = flattenTree(tree, {}, "panel")
     expect(rows.map((r) => r.path)).toEqual(["src", "src/components", "src/components/Panel.tsx"])
   })
+
+  test("a filter with no matches yields no rows", () => {
+    expect(flattenTree(tree, {}, "no-such-file")).toEqual([])
+  })
 })
 
 describe("changeListRows", () => {
@@ -198,6 +230,66 @@ describe("changeListRows", () => {
     expect(rows.map((r) => r.kind)).toEqual(["header", "entry", "header", "entry", "header", "entry"])
     const keys = rows.filter((r) => r.kind === "entry").map((r) => (r.kind === "entry" ? r.key : ""))
     expect(keys).toEqual(["staged:a.ts", "unstaged:b.ts", "untracked:c.ts"])
+  })
+
+  test("a file with staged and unstaged facets appears in both groups", () => {
+    const rows = changeListRows([
+      { file: "a.ts", status: "modified", group: "staged", additions: 1, deletions: 0 },
+      { file: "a.ts", status: "modified", group: "unstaged", additions: 2, deletions: 1 },
+    ])
+    const keys = rows
+      .filter((row) => row.kind === "entry")
+      .map((row) => (row.kind === "entry" ? row.key : ""))
+    expect(keys).toEqual(["staged:a.ts", "unstaged:a.ts"])
+  })
+
+  test("collapsed groups keep their header but hide entries", () => {
+    const rows = changeListRows(
+      [
+        { file: "b.ts", status: "modified", group: "unstaged", additions: 1, deletions: 2 },
+        { file: "a.ts", status: "added", group: "staged", additions: 5, deletions: 0 },
+      ],
+      { unstaged: true },
+    )
+    expect(rows.map((r) => r.kind)).toEqual(["header", "entry", "header"])
+    expect(rows[2]).toMatchObject({ kind: "header", group: "unstaged", collapsed: true })
+    expect(rows.some((r) => r.kind === "entry" && r.entry.file === "b.ts")).toBe(false)
+  })
+})
+
+describe("filterChangeEntries", () => {
+  const entries = [
+    { file: "src/a.ts", origFile: "src/old-a.ts", status: "renamed" as const, group: "staged" as const, additions: 1, deletions: 0 },
+    { file: "README.md", status: "modified" as const, group: "unstaged" as const, additions: 2, deletions: 1 },
+  ]
+
+  test("matches the current and original path case-insensitively", () => {
+    expect(filterChangeEntries(entries, "OLD-A").map((e) => e.file)).toEqual(["src/a.ts"])
+    expect(filterChangeEntries(entries, "readme").map((e) => e.file)).toEqual(["README.md"])
+  })
+
+  test("an empty filter keeps everything", () => {
+    expect(filterChangeEntries(entries, "  ")).toEqual(entries)
+  })
+})
+
+describe("find helpers", () => {
+  test("findMatchIndices is case-insensitive and skips non-matches", () => {
+    const lines = ["const a = 1", "// Foo bar", "foo()", "bar()"]
+    expect(findMatchIndices(lines, "foo")).toEqual([1, 2])
+    expect(findMatchIndices(lines, "")).toEqual([])
+  })
+
+  test("stepMatch walks matches with wrapping", () => {
+    const matches = [2, 5, 9]
+    expect(stepMatch(matches, -1, 1)).toBe(2)
+    expect(stepMatch(matches, -1, -1)).toBe(9)
+    expect(stepMatch(matches, 5, 1)).toBe(9)
+    expect(stepMatch(matches, 9, 1)).toBe(2)
+    expect(stepMatch(matches, 2, -1)).toBe(9)
+    expect(stepMatch(matches, 4, 1)).toBe(5)
+    expect(stepMatch(matches, 4, -1)).toBe(2)
+    expect(stepMatch([], 0, 1)).toBeUndefined()
   })
 })
 

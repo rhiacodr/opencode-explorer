@@ -74,7 +74,17 @@ export async function fetchBranches(
   } catch {
     // Fall through to git branch.
   }
-  const result = await runner.runGit("branch --format=%(refname:short)", root)
+  const result = await runner.runGit("branch -a --format=%(refname:short)", root)
+  if (result.exit !== 0) return []
+  return result.output
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !line.endsWith("/HEAD"))
+}
+
+/** Recent tags, newest first (compare picker). */
+export async function fetchTags(runner: GitRunner, root: string): Promise<string[]> {
+  const result = await runner.runGit("tag --sort=-creatordate", root)
   if (result.exit !== 0) return []
   return result.output
     .split("\n")
@@ -98,8 +108,10 @@ export async function fetchStatus(
   location: { directory: string },
   root: string,
 ): Promise<StatusResult> {
+  // `all` lists each untracked file instead of collapsing a new directory
+  // into one opaque `dir/` row that cannot be diffed or edited sensibly.
   const porcelain = await runner.runGit(
-    "status --porcelain=v1 -z --untracked-files=normal",
+    "status --porcelain=v1 -z --untracked-files=all",
     root,
   )
   const changes = porcelain.exit === 0 ? parsePorcelainZ(porcelain.output) : []
@@ -206,9 +218,17 @@ export async function fetchCommits(runner: GitRunner, root: string): Promise<Com
   return parseLog(result.output)
 }
 
-async function untrackedDiff(runner: GitRunner, root: string, file: string): Promise<string> {
+async function untrackedDiff(
+  runner: GitRunner,
+  root: string,
+  file: string,
+  reverse = false,
+): Promise<string> {
+  const quoted = shellQuote(file)
   const result = await runner.runGit(
-    `diff --no-index -U3 -- /dev/null ${shellQuote(file)}`,
+    reverse
+      ? `diff --no-index -U3 -- ${quoted} /dev/null`
+      : `diff --no-index -U3 -- /dev/null ${quoted}`,
     root,
   )
   return result.output
@@ -228,6 +248,11 @@ export async function fetchWorkingDiff(
   const quoted = shellQuote(file)
   if (scope === "staged") {
     return (await runner.runGit(`diff --cached -U3 -- ${quoted}`, root)).output
+  }
+  if (scope === "unstaged") {
+    const result = await runner.runGit(`diff -U3 -- ${quoted}`, root)
+    if (result.output.trim() !== "") return result.output
+    return untrackedDiff(runner, root, file)
   }
   if (scope === "branch" && base) {
     try {
@@ -275,29 +300,31 @@ export async function fetchRevDiff(
   file: string,
   from: string,
   to: string,
+  reverse = false,
 ): Promise<string> {
   assertPath(file)
   const quoted = shellQuote(file)
   const isRev = (token: string) => token !== REV_WORKING && token !== REV_INDEX
+  const flag = reverse ? "-R " : ""
 
   if (isRev(from) && isRev(to)) {
-    return (await runner.runGit(`diff -U3 ${shellQuote(assertRev(from))} ${shellQuote(assertRev(to))} -- ${quoted}`, root)).output
+    return (await runner.runGit(`diff ${flag}-U3 ${shellQuote(assertRev(from))} ${shellQuote(assertRev(to))} -- ${quoted}`, root)).output
   }
   if (isRev(from) && to === REV_WORKING) {
-    const result = await runner.runGit(`diff -U3 ${shellQuote(assertRev(from))} -- ${quoted}`, root)
+    const result = await runner.runGit(`diff ${flag}-U3 ${shellQuote(assertRev(from))} -- ${quoted}`, root)
     if (result.output.trim() !== "") return result.output
-    return untrackedDiff(runner, root, file)
+    return untrackedDiff(runner, root, file, reverse)
   }
   if (isRev(from) && to === REV_INDEX) {
-    return (await runner.runGit(`diff --cached -U3 ${shellQuote(assertRev(from))} -- ${quoted}`, root)).output
+    return (await runner.runGit(`diff --cached ${flag}-U3 ${shellQuote(assertRev(from))} -- ${quoted}`, root)).output
   }
   if (from === REV_INDEX && isRev(to)) {
-    return (await runner.runGit(`diff --cached -U3 ${shellQuote(assertRev(to))} -- ${quoted}`, root)).output
+    return (await runner.runGit(`diff --cached ${flag}-U3 ${shellQuote(assertRev(to))} -- ${quoted}`, root)).output
   }
   if (from === REV_INDEX && to === REV_WORKING) {
-    const result = await runner.runGit(`diff -U3 -- ${quoted}`, root)
+    const result = await runner.runGit(`diff ${flag}-U3 -- ${quoted}`, root)
     if (result.output.trim() !== "") return result.output
-    return untrackedDiff(runner, root, file)
+    return untrackedDiff(runner, root, file, reverse)
   }
   // WORKING involved in the `from` slot (or identical tokens): nothing to show.
   return ""

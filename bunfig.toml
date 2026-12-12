@@ -1,0 +1,5 @@
+[test]
+# `bun run check` runs tests with --coverage, so this threshold is a release
+# gate in CI and in the publish workflow. The current baseline is ~90% lines /
+# ~93% functions; 85% leaves headroom without letting coverage slide.
+coverageThreshold = { lines = 0.85, functions = 0.85 }

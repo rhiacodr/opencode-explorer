@@ -1,10 +1,12 @@
 /** @jsxImportSource @opentui/solid */
 import { createMemo, For, Show } from "solid-js"
 import type { Context } from "@opencode/plugin/tui/context"
+import { COMMAND_ID } from "../config"
 import { statusLetter, totalsByFile } from "../lib/parse"
 import type { WorkbenchActions } from "../state/actions"
 
-/** "<leader>r" → "ctrl+x then r"; anything else is shown as configured. */
+/** Fallback before the keymap registers the shortcut: "<leader>r" →
+ *  "ctrl+x then r"; anything else is shown as configured. */
 function leaderSequenceLabel(bind: string): string {
   const match = /^<leader>(.+)$/.exec(bind)
   return match ? `ctrl+x then ${match[1]}` : bind
@@ -15,6 +17,13 @@ export function SidebarView(props: { ctx: Context; actions: WorkbenchActions; bi
   const state = props.actions.state
 
   const totals = createMemo(() => totalsByFile(state.statusByFile))
+  const uniqueChangeCount = createMemo(() => new Set(state.changes.map((entry) => entry.file)).size)
+  const shortcutLabel = () => {
+    const shortcuts = props.ctx.keymap.shortcuts(COMMAND_ID)
+    return shortcuts.length > 0
+      ? shortcuts.join(" / ")
+      : leaderSequenceLabel(props.bindLabel)
+  }
   const topChanges = createMemo(() => {
     const seen = new Set<string>()
     const entries: typeof state.changes = []
@@ -86,11 +95,17 @@ export function SidebarView(props: { ctx: Context; actions: WorkbenchActions; bi
         )}
       </For>
 
+      <Show when={uniqueChangeCount() > topChanges().length}>
+        <text fg={theme.text.muted} wrapMode="none">
+          +{uniqueChangeCount() - topChanges().length} more in Changes
+        </text>
+      </Show>
+
       {/* Human-readable, clickable hint. A `<leader>X` keybind is a
-          SEQUENCE (press ctrl+x, release, then X) — not a chord. */}
+          SEQUENCE (press the leader, release, then X) — not a chord. */}
       <box width="100%" onMouseDown={() => props.actions.togglePanel()}>
         <text fg={theme.text.muted} wrapMode="none">
-          {`open panels: ${leaderSequenceLabel(props.bindLabel)} (or click here)`}
+          {`open panels: ${shortcutLabel()} (or click here)`}
         </text>
       </box>
     </box>

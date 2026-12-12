@@ -12,7 +12,7 @@ pull requests are all welcome.
 
 ```sh
 bun install
-bun run check   # typecheck + unit tests
+bun run check   # typecheck + unit tests with coverage threshold
 bun run build   # compiles src/tui.tsx -> dist/tui.js (Solid transform)
 ```
 
@@ -22,7 +22,7 @@ local directory instead of the published package:
 ```jsonc
 {
   "plugins": [
-    { "package": "/absolute/path/to/opencode-explorer", "options": { "keybind": "<leader>r" } }
+    { "package": "/absolute/path/to/opencode-explorer", "options": { "keybind": "ctrl+g" } }
   ]
 }
 ```
@@ -42,6 +42,27 @@ the TUI after changing local plugin code.
 | `src/lib/` | Pure helpers: parsing, tokenizing, filesystem tree |
 | `test/` | Unit tests for the pure helpers and git command builders |
 | `scripts/build.ts` | Bundles the plugin for publishing |
+
+## Tests
+
+`bun test` runs everything under `test/`:
+
+| File | Covers |
+| --- | --- |
+| `parse.test.ts` | Path/rev safety, porcelain/numstat/log parsing, tree building, diff stats, find helpers |
+| `commands.test.ts` | Git command construction (quoting, scopes, reverse diffs, truncation) with a fake runner |
+| `workbench.test.ts` | Scope labels, compare-direction normalization, list stepping, on-disk conflict classification |
+| `options.test.ts` | Plugin option parsing and invalid-value tolerance |
+| `fsTree.test.ts` | Real directory listing against a temp dir (`.git` skip, symlinks, traversal rejection) |
+| `tokenize.test.ts` | Editor syntax tokenizer edge cases |
+
+The TUI itself (Solid components, rendering) is smoke-tested manually in a real
+terminal; keymap decisions are kept in pure helpers (`escapeTarget`,
+`stepIndex`, …) so the state machine is unit tested. Keep new decision logic in
+`src/lib/` instead of burying it inside a component.
+
+`bun run check` runs tests with `--coverage`; `bunfig.toml` enforces an 85%
+line/function threshold, so CI and the publish workflow fail if coverage drops.
 
 ## Guidelines
 

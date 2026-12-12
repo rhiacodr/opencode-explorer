@@ -24,7 +24,7 @@
     "build": "bun run scripts/build.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
-    "check": "bun run typecheck && bun test",
+    "check": "bun run typecheck && bun test --coverage",
     "prepack": "bun run build",
     "prepublishOnly": "bun run check"
   },

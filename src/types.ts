@@ -5,6 +5,7 @@ export type Theme = ResolvedTheme
 export type ScrollHandle = {
   scrollTop: number
   scrollTo: (position: { x: number; y: number }) => void
+  scrollBy?: (delta: number | { x: number; y: number }) => void
 }
 
 export type GitGroup = "staged" | "unstaged" | "untracked"
@@ -67,7 +68,7 @@ export interface SplitPair {
   right?: DiffRow
 }
 
-export type Scope = "working" | "staged" | "branch"
+export type Scope = "working" | "unstaged" | "staged" | "branch"
 
 export type DecorationMode = "default" | "full" | "off"
 
@@ -110,6 +111,7 @@ export interface WorkbenchState {
   branch: string
   base: string
   branches: string[]
+  tags: string[]
   commits: CommitInfo[]
   files: string[]
   changes: ChangeEntry[]
@@ -122,12 +124,18 @@ export interface WorkbenchState {
   dirLoading: Record<string, boolean>
   expanded: Record<string, boolean>
   filter: string
+  changeFilter: string
+  collapsedGroups: Record<string, boolean>
+  /** Active find query in the detail pane (empty = no find). */
+  findQuery: string
   selectedPath: string
   selectedChangeKey: string
   mode: "preview" | "diff" | "edit"
   editFile: string
   editOriginal: string
   editMessage: string
+  /** Bumped to remount the editor after a reload from disk. */
+  editVersion: number
   previewText: string
   previewMessage: string
   patch: string
